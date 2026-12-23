@@ -1758,3 +1758,113 @@ select {
   align-items: flex-start;
   gap: 8px;
 }
+
+/* ==================== V4.0 Cultural Heritage & Traditions ==================== */
+
+.traditions-view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.trad-family-bar {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .trad-family-bar {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.trad-card-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  line-height: 1.1;
+}
+
+.trad-subhead {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  line-height: 1.15;
+}
+
+.trad-checks-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trad-check {
+  font-size: 0.78rem;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+}
+
+.trad-check.is-pass {
+  border-color: #9bd8be;
+  background: #edf8f3;
+  color: #134e38;
+}
+
+.trad-citations-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: var(--ui-muted);
+}
+
+.motif-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 14px;
+}
+
+.motif-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--shadow-card);
+}
+
+.motif-svg {
+  width: 96px;
+  height: 96px;
+  color: var(--ui-accent);
+}
+
+.four-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .four-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1080px) {
+  .four-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

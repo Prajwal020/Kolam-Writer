@@ -10,6 +10,7 @@ import { createDecodeView } from './decode/view';
 import { createEducationView } from './education/view';
 import { createPresentationMode } from './presentation/presenter';
 import { createStudioView } from './studio/editor';
+import { createTraditionsView } from './traditions/view';
 import { createHowItWorksDrawer } from './ui/howItWorks';
 import './styles.css';
 
@@ -86,6 +87,12 @@ function mountApp(): void {
   });
   refs.learnMount.append(learnEl);
 
+  const traditionsEl = createTraditionsView({
+    onOpenPreset: (presetState) => openShareFn(presetState, false),
+    onNotify: (msg) => notifyFn(msg),
+  });
+  refs.traditionsMount.append(traditionsEl);
+
   const collection = createCollectionView({
     onOpen: (savedState) => openShareFn(savedState, false),
     onPresent: (savedState) => openShareFn(savedState, true),
@@ -104,6 +111,7 @@ function mountApp(): void {
     studio,
     decoder,
     learnEl,
+    traditionsEl,
     collection,
     canRecordWebm: supportsWebmExport(),
   });

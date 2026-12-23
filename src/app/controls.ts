@@ -54,7 +54,7 @@ import {
 } from './state';
 import { PAIR_SAMPLES, SINGLE_SAMPLES, type AppRefs } from './template';
 
-export type ActiveView = 'create' | 'studio' | 'decode' | 'learn' | 'collection';
+export type ActiveView = 'create' | 'studio' | 'decode' | 'learn' | 'traditions' | 'collection';
 
 export interface ControlsDeps {
   readonly state: AppState;
@@ -67,6 +67,7 @@ export interface ControlsDeps {
   readonly studio: StudioHandle;
   readonly decoder: DecodeViewHandle;
   readonly learnEl: HTMLElement;
+  readonly traditionsEl: HTMLElement;
   readonly collection: CollectionViewHandle;
   readonly canRecordWebm: boolean;
 }
@@ -89,6 +90,7 @@ export function bindAppControls(deps: ControlsDeps): {
     studio,
     decoder,
     learnEl,
+    traditionsEl,
     collection,
     canRecordWebm,
   } = deps;
@@ -104,6 +106,7 @@ export function bindAppControls(deps: ControlsDeps): {
       studio: [studio.element, refs.navStudioBtn],
       decode: [decoder.element, refs.navDecodeBtn],
       learn: [learnEl, refs.navLearnBtn],
+      traditions: [traditionsEl, refs.navTraditionsBtn],
       collection: [collection.element, refs.navCollectionBtn],
     };
     (Object.keys(map) as ActiveView[]).forEach((key) => {
@@ -593,6 +596,7 @@ export function bindAppControls(deps: ControlsDeps): {
   refs.navStudioBtn.addEventListener('click', () => setActiveView('studio'));
   refs.navDecodeBtn.addEventListener('click', () => setActiveView('decode'));
   refs.navLearnBtn.addEventListener('click', () => setActiveView('learn'));
+  refs.navTraditionsBtn.addEventListener('click', () => setActiveView('traditions'));
   refs.navCollectionBtn.addEventListener('click', () => setActiveView('collection'));
 
   refs.presentBtn.addEventListener('click', () => {

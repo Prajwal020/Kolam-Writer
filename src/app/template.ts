@@ -62,11 +62,13 @@ export interface AppRefs {
   readonly studioMount: HTMLDivElement;
   readonly decodeMount: HTMLDivElement;
   readonly learnMount: HTMLDivElement;
+  readonly traditionsMount: HTMLDivElement;
   readonly collectionMount: HTMLDivElement;
   readonly navCreateBtn: HTMLButtonElement;
   readonly navStudioBtn: HTMLButtonElement;
   readonly navDecodeBtn: HTMLButtonElement;
   readonly navLearnBtn: HTMLButtonElement;
+  readonly navTraditionsBtn: HTMLButtonElement;
   readonly navCollectionBtn: HTMLButtonElement;
   readonly presentBtn: HTMLButtonElement;
   readonly analysisDetails: HTMLDetailsElement;
@@ -161,6 +163,7 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
           <button type="button" id="nav-studio" class="nav-pill">Studio</button>
           <button type="button" id="nav-decode" class="nav-pill">Decode</button>
           <button type="button" id="nav-learn" class="nav-pill">Learn</button>
+          <button type="button" id="nav-traditions" class="nav-pill">Traditions</button>
           <button type="button" id="nav-collection" class="nav-pill">Collection</button>
         </nav>
         <div class="header-actions">
@@ -508,6 +511,7 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
       <div id="studio-mount"></div>
       <div id="decode-mount"></div>
       <div id="learn-mount"></div>
+      <div id="traditions-mount"></div>
       <div id="collection-mount"></div>
 
       <footer class="site-footer">
@@ -528,11 +532,13 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
     studioMount: document.getElementById('studio-mount') as HTMLDivElement,
     decodeMount: document.getElementById('decode-mount') as HTMLDivElement,
     learnMount: document.getElementById('learn-mount') as HTMLDivElement,
+    traditionsMount: document.getElementById('traditions-mount') as HTMLDivElement,
     collectionMount: document.getElementById('collection-mount') as HTMLDivElement,
     navCreateBtn: document.getElementById('nav-create') as HTMLButtonElement,
     navStudioBtn: document.getElementById('nav-studio') as HTMLButtonElement,
     navDecodeBtn: document.getElementById('nav-decode') as HTMLButtonElement,
     navLearnBtn: document.getElementById('nav-learn') as HTMLButtonElement,
+    navTraditionsBtn: document.getElementById('nav-traditions') as HTMLButtonElement,
     navCollectionBtn: document.getElementById('nav-collection') as HTMLButtonElement,
     presentBtn: document.getElementById('present-btn') as HTMLButtonElement,
     analysisDetails: document.getElementById('analysis-details') as HTMLDetailsElement,
