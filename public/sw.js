@@ -1,3 +1,4 @@
+const CACHE_PREFIX = 'kolam-writer-';
 const CACHE_NAME = '__PRECACHE_VERSION__';
 const FONT_CACHE_NAME = 'kolam-writer-fonts-v1';
 
@@ -28,7 +29,12 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE_NAME)
+            .filter(
+              (key) =>
+                key.startsWith(CACHE_PREFIX) &&
+                key !== CACHE_NAME &&
+                key !== FONT_CACHE_NAME,
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -36,8 +42,11 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function cachePutSafe(event, cacheName, request, response) {
-  if (!response || (!response.ok && response.type !== 'opaque')) return;
+function cachePutSafe(event, cacheName, request, response, allowOpaque) {
+  if (!response) return;
+  const okBasic = response.ok && (allowOpaque || response.type === 'basic');
+  const okOpaque = allowOpaque && response.type === 'opaque';
+  if (!okBasic && !okOpaque) return;
   const copy = response.clone();
   event.waitUntil(caches.open(cacheName).then((cache) => cache.put(request, copy)));
 }
@@ -54,7 +63,7 @@ self.addEventListener('fetch', (event) => {
         cache.match(req).then((cached) => {
           const networkPromise = fetch(req)
             .then((res) => {
-              cachePutSafe(event, FONT_CACHE_NAME, req, res);
+              cachePutSafe(event, FONT_CACHE_NAME, req, res, true);
               return res;
             })
             .catch(() => cached);
@@ -72,7 +81,7 @@ self.addEventListener('fetch', (event) => {
         cache.match(req).then((cached) => {
           if (cached) return cached;
           return fetch(req).then((res) => {
-            cachePutSafe(event, FONT_CACHE_NAME, req, res);
+            cachePutSafe(event, FONT_CACHE_NAME, req, res, true);
             return res;
           });
         }),
@@ -83,12 +92,14 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Navigations: network-first so updates land quickly, falling back to precached index.html offline.
+  // Navigations: network-first so updates land quickly; never cache HTTP errors over index.html.
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          cachePutSafe(event, CACHE_NAME, './index.html', res);
+          if (res.ok && res.type === 'basic') {
+            cachePutSafe(event, CACHE_NAME, './index.html', res, false);
+          }
           return res;
         })
         .catch(() =>
@@ -100,14 +111,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets (hashed JS/CSS/icons/manifest): cache-first with network fallback.
+  // Same-origin static assets (hashed JS/CSS/icons/manifest): cache-first within our own cache only.
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        cachePutSafe(event, CACHE_NAME, req, res);
-        return res;
-      });
-    }),
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          cachePutSafe(event, CACHE_NAME, req, res, false);
+          return res;
+        });
+      }),
+    ),
   );
 });

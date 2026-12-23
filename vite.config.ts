@@ -41,7 +41,9 @@ function precacheServiceWorkerPlugin(): Plugin {
       for (const rel of files) {
         hasher.update(rel);
         if (rel !== './') {
-          hasher.update(readFileSync(join(absOut, rel.slice(2))));
+          const data = readFileSync(join(absOut, rel.slice(2)));
+          const isText = /\.(html|js|css|svg|webmanifest|json|txt)$/i.test(rel);
+          hasher.update(isText ? data.toString('utf8').replace(/\r\n/g, '\n') : data);
         }
       }
       const version = `kolam-writer-${hasher.digest('hex').slice(0, 10)}`;
