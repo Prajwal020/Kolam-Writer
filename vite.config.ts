@@ -71,6 +71,6 @@ export default defineConfig({
   plugins: [precacheServiceWorkerPlugin()],
   test: {
     environment: 'node',
-    include: ['src/__tests__/**/*.test.ts'],
+    include: ['src/__tests__/**/*.test.{ts,mjs}'],
   },
 });
