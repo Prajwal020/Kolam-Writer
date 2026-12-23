@@ -2,7 +2,9 @@ import type { KolamPattern } from '../core/types';
 import { loopSegmentsToSvgPath } from './bezier';
 import { buildBorderShapes, type BorderShape } from './borders';
 import { formatSubtitle, type RenderSettings } from './canvas';
-import { computeLayout } from './layout';
+import { computeLayout, getDisplayFontFamily } from './layout';
+import { getMaterial } from './materials/materials';
+import { resolveEffectivePalette } from './surfaces/renderSurface';
 import { getTheme } from './themes';
 
 function escapeXml(text: string): string {
@@ -60,12 +62,10 @@ export interface SvgExportOptions {
   readonly durationSec?: number;
 }
 
-const FONT_STACK =
-  "'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Cormorant Garamond', Georgia, serif";
-
 /**
  * Pure standalone SVG generator consuming the exact same LayoutPlan, border shapes,
- * theme palette, and cubic Bézier loop geometry as the live Canvas renderer.
+ * effective surface palette, and cubic Bézier loop geometry as the live Canvas renderer.
+ * Raster material textures (powder/chalk/sand/gold/ink) are simplified to clean vector curves.
  */
 export function renderPatternSvg(
   pattern: KolamPattern,
@@ -78,24 +78,53 @@ export function renderPatternSvg(
     settings.showCaption,
     settings.aspect ?? '1:1',
     settings.occasion ?? '',
+    {
+      captionPosition: settings.captionPosition,
+      typography: settings.typography,
+      sender: settings.sender,
+      message: settings.message,
+      customWidth: settings.customWidth,
+      customHeight: settings.customHeight,
+    },
   );
-  const theme = getTheme(settings.theme);
+  const baseTheme = getTheme(settings.theme);
+  const surfaceId = settings.surface ?? 'theme';
+  const theme = resolveEffectivePalette(baseTheme, surfaceId);
+  const material = getMaterial(settings.material);
+  const transparentBg = settings.transparentBg === true;
+  const displayFont = getDisplayFontFamily(layout.typography).replace(/"/g, "'");
+
   const { x: ox, y: oy } = layout.patternRect;
   const s = layout.scale;
   const animated = options.animated === true;
   const totalDur = Math.max(1.2, Math.min(12, options.durationSec ?? 4.5));
+
+  const descNote =
+    material.svgFidelity === 'simplified'
+      ? `${formatSubtitle(pattern)} · vector SVG (raster ${material.name} texture simplified)`
+      : formatSubtitle(pattern);
 
   const lines: string[] = [];
   lines.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" role="img" aria-label="${escapeXml(`Kolam-inspired pattern for ${pattern.normalizedName}`)}">`,
   );
   lines.push(`  <title>${escapeXml(`Kolam Writer — ${pattern.normalizedName}`)}</title>`);
-  lines.push(`  <desc>${escapeXml(formatSubtitle(pattern))}</desc>`);
+  lines.push(`  <desc>${escapeXml(descNote)}</desc>`);
   lines.push('  <defs>');
-  lines.push('    <radialGradient id="kw-floor" cx="50%" cy="44%" r="72%">');
-  lines.push(`      <stop offset="0%" stop-color="${theme.floorBgInner}" />`);
-  lines.push(`      <stop offset="100%" stop-color="${theme.floorBg}" />`);
-  lines.push('    </radialGradient>');
+  if (!transparentBg) {
+    lines.push('    <radialGradient id="kw-floor" cx="50%" cy="44%" r="72%">');
+    lines.push(`      <stop offset="0%" stop-color="${theme.floorBgInner}" />`);
+    lines.push(`      <stop offset="100%" stop-color="${theme.floorBg}" />`);
+    lines.push('    </radialGradient>');
+  }
+  if (material.id === 'gold-foil') {
+    lines.push('    <linearGradient id="kw-gold" x1="0%" y1="0%" x2="100%" y2="100%">');
+    lines.push('      <stop offset="0%" stop-color="#c8922d" />');
+    lines.push('      <stop offset="35%" stop-color="#f8e09b" />');
+    lines.push('      <stop offset="68%" stop-color="#c48a28" />');
+    lines.push('      <stop offset="100%" stop-color="#fff1be" />');
+    lines.push('    </linearGradient>');
+  }
   if (animated) {
     lines.push('    <style>');
     lines.push('      @keyframes kw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }');
@@ -104,7 +133,9 @@ export function renderPatternSvg(
     lines.push('    </style>');
   }
   lines.push('  </defs>');
-  lines.push(`  <rect width="${layout.width}" height="${layout.height}" fill="url(#kw-floor)" />`);
+  if (!transparentBg) {
+    lines.push(`  <rect width="${layout.width}" height="${layout.height}" fill="url(#kw-floor)" />`);
+  }
 
   // Border artwork
   const borderShapes = buildBorderShapes(settings.border, layout, theme);
@@ -155,10 +186,16 @@ export function renderPatternSvg(
 
   for (const loop of pattern.geometry.loops) {
     const d = loopSegmentsToSvgPath(loop.segments, s, ox, oy, true);
-    const strokeColor = settings.colorLoops
-      ? theme.loopPalette[loop.id % theme.loopPalette.length]!
-      : theme.stroke;
-    const haloColor = settings.colorLoops ? `${strokeColor}33` : theme.strokeHalo;
+    const strokeColor =
+      settings.colorLoops
+        ? theme.loopPalette[loop.id % theme.loopPalette.length]!
+        : material.id === 'gold-foil'
+          ? 'url(#kw-gold)'
+          : theme.stroke;
+    const haloColor =
+      settings.colorLoops
+        ? `${theme.loopPalette[loop.id % theme.loopPalette.length]!}33`
+        : theme.strokeHalo;
 
     const loopDur = Math.max(0.18, (loop.totalLength / totalLen) * totalDur);
     const animAttrs = animated
@@ -175,17 +212,29 @@ export function renderPatternSvg(
   }
   lines.push('  </g>');
 
-  // Optional occasion line & caption
+  // Optional occasion, message, sender, caption & summary
   if (layout.showCaption) {
     lines.push('  <g id="kw-caption" text-anchor="middle">');
     if (layout.occasionText) {
       lines.push(
-        `    <text x="${layout.width / 2}" y="${layout.occasionY}" fill="${theme.borderSecondary}" font-family="${FONT_STACK}" font-size="${layout.occasionFontSize}" font-weight="600">${escapeXml(layout.occasionText)}</text>`,
+        `    <text x="${layout.width / 2}" y="${layout.occasionY}" fill="${theme.borderSecondary}" font-family="${displayFont}" font-size="${layout.occasionFontSize}" font-weight="600">${escapeXml(layout.occasionText)}</text>`,
       );
     }
+    if (layout.messageLines.length > 0) {
+      layout.messageLines.forEach((line, idx) => {
+        lines.push(
+          `    <text x="${layout.width / 2}" y="${layout.messageStartY + idx * layout.messageLineHeight}" fill="${theme.caption}" font-family="${displayFont}" font-size="${layout.messageFontSize}" font-style="italic" font-weight="500">${escapeXml(line)}</text>`,
+        );
+      });
+    }
     lines.push(
-      `    <text x="${layout.width / 2}" y="${layout.captionY}" fill="${theme.caption}" font-family="${FONT_STACK}" font-size="${layout.captionFontSize}" font-weight="600">${escapeXml(pattern.normalizedName)}</text>`,
+      `    <text x="${layout.width / 2}" y="${layout.captionY}" fill="${theme.caption}" font-family="${displayFont}" font-size="${layout.captionFontSize}" font-weight="600">${escapeXml(pattern.normalizedName)}</text>`,
     );
+    if (layout.senderText) {
+      lines.push(
+        `    <text x="${layout.width / 2}" y="${layout.senderY}" fill="${theme.borderSecondary}" font-family="'DM Sans', system-ui, -apple-system, sans-serif" font-size="${layout.senderFontSize}" font-weight="500">${escapeXml(layout.senderText)}</text>`,
+      );
+    }
     lines.push(
       `    <text x="${layout.width / 2}" y="${layout.subCaptionY}" fill="${theme.captionMuted}" font-family="'DM Sans', system-ui, -apple-system, sans-serif" font-size="${layout.subCaptionFontSize}" font-weight="500">${escapeXml(formatSubtitle(pattern))}</text>`,
     );

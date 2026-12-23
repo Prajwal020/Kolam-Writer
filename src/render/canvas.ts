@@ -1,8 +1,23 @@
-import type { AspectPreset, BorderStyle, KolamPattern, ThemeId } from '../core/types';
+import type {
+  AnimationStyle,
+  AspectPreset,
+  BorderStyle,
+  CaptionPosition,
+  KolamPattern,
+  MaterialId,
+  QualityPreset,
+  SurfaceId,
+  ThemeId,
+  TypographyId,
+} from '../core/types';
 import { sliceLoopsByProgress } from './bezier';
 import { buildBorderShapes, type BorderShape } from './borders';
-import { computeLayout, type LayoutPlan } from './layout';
-import { getTheme, type ThemePalette } from './themes';
+import { drawLightingOverlay } from './effects/lighting';
+import { computeLayout, getDisplayFontFamily, type LayoutPlan } from './layout';
+import { makeSeed } from './materials/prng';
+import { drawAnimationNib, drawMaterialLoop } from './materials/renderMaterial';
+import { drawSurfaceBackground, resolveEffectivePalette } from './surfaces/renderSurface';
+import { getTheme } from './themes';
 
 export interface RenderSettings {
   readonly border: BorderStyle;
@@ -17,6 +32,19 @@ export interface RenderSettings {
   readonly highlightedLoopId?: number | null;
   /** Optional pulse phase [0, 1] highlighting freshly flipped one-line bridge sites. */
   readonly mergeHighlightPulse?: number | null;
+  // V3.0 optional rendering properties
+  readonly material?: MaterialId;
+  readonly surface?: SurfaceId;
+  readonly particleDensity?: number;
+  readonly quality?: QualityPreset;
+  readonly animationStyle?: AnimationStyle;
+  readonly captionPosition?: CaptionPosition;
+  readonly typography?: TypographyId;
+  readonly sender?: string;
+  readonly message?: string;
+  readonly customWidth?: number;
+  readonly customHeight?: number;
+  readonly transparentBg?: boolean;
 }
 
 export function formatSubtitle(pattern: KolamPattern): string {
@@ -124,40 +152,6 @@ function drawBorderShape(ctx: CanvasRenderingContext2D, shape: BorderShape): voi
   ctx.restore();
 }
 
-function drawFloorBackground(
-  ctx: CanvasRenderingContext2D,
-  layout: LayoutPlan,
-  theme: ThemePalette,
-): void {
-  const grad = ctx.createRadialGradient(
-    layout.width * 0.5,
-    layout.height * 0.44,
-    Math.min(layout.width, layout.height) * 0.08,
-    layout.width * 0.5,
-    layout.height * 0.5,
-    Math.max(layout.width, layout.height) * 0.72,
-  );
-  grad.addColorStop(0, theme.floorBgInner);
-  grad.addColorStop(1, theme.floorBg);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, layout.width, layout.height);
-
-  ctx.save();
-  ctx.fillStyle = theme.floorGrain;
-  let seed = 0x5f3759df;
-  const nextRand = (): number => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 0xffffffff;
-  };
-  for (let i = 0; i < 420; i++) {
-    const x = nextRand() * layout.width;
-    const y = nextRand() * layout.height;
-    const r = 0.6 + nextRand() * 1.4;
-    ctx.fillRect(x, y, r, r);
-  }
-  ctx.restore();
-}
-
 /**
  * Render a KolamPattern onto a 2D canvas context at any physical pixel resolution.
  * Uses the exact same LayoutPlan, border shapes, and cubic Bézier geometry as SVG export.
@@ -172,15 +166,40 @@ export function drawKolamToCanvas(
 ): LayoutPlan {
   const aspect = settings.aspect ?? '1:1';
   const occasion = settings.occasion ?? '';
-  const layout = computeLayout(pattern, settings.border, settings.showCaption, aspect, occasion);
-  const theme = getTheme(settings.theme);
+  const surfaceId: SurfaceId = settings.surface ?? 'theme';
+  const materialId: MaterialId = settings.material ?? 'vector';
+  const quality: QualityPreset = settings.quality ?? 'balanced';
+  const animStyle: AnimationStyle = settings.animationStyle ?? 'geometric';
+  const particleDensity = settings.particleDensity ?? 1;
+  const transparentBg = settings.transparentBg === true;
+
+  const layout = computeLayout(pattern, settings.border, settings.showCaption, aspect, occasion, {
+    captionPosition: settings.captionPosition,
+    typography: settings.typography,
+    sender: settings.sender,
+    message: settings.message,
+    customWidth: settings.customWidth,
+    customHeight: settings.customHeight,
+  });
+  const baseTheme = getTheme(settings.theme);
+  const theme = resolveEffectivePalette(baseTheme, surfaceId);
+  const patternSeed = makeSeed(
+    'kw-pattern-v3',
+    pattern.normalizedName,
+    pattern.symmetryMode,
+    pattern.oneLine ? '1' : '0',
+    surfaceId,
+    baseTheme.id,
+  );
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, pixelWidth, pixelHeight);
   ctx.scale(pixelWidth / layout.width, pixelHeight / layout.height);
 
-  drawFloorBackground(ctx, layout, theme);
+  if (!transparentBg) {
+    drawSurfaceBackground(ctx, surfaceId, baseTheme, layout.width, layout.height, quality);
+  }
 
   for (const shape of buildBorderShapes(settings.border, layout, theme)) {
     drawBorderShape(ctx, shape);
@@ -249,90 +268,105 @@ export function drawKolamToCanvas(
   );
   const highlighted = settings.highlightedLoopId ?? null;
 
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  const renderLoop = (loop: (typeof sliced.loops)[number], emphasize: boolean, dim: boolean) => {
+    const strokeColor =
+      settings.colorLoops || emphasize
+        ? theme.loopPalette[loop.loopId % theme.loopPalette.length]!
+        : theme.stroke;
+    const haloColor =
+      settings.colorLoops || emphasize
+        ? `${strokeColor}${emphasize ? '55' : '33'}`
+        : theme.strokeHalo;
 
-  const drawSingleLoop = (loop: (typeof sliced.loops)[number], emphasize: boolean, dim: boolean) => {
-    if (loop.segments.length === 0) return;
-    const strokeColor = settings.colorLoops || emphasize
-      ? theme.loopPalette[loop.loopId % theme.loopPalette.length]!
-      : theme.stroke;
-
-    const first = loop.segments[0]!;
-    ctx.beginPath();
-    ctx.moveTo(ox + first.p0.x * s, oy + first.p0.y * s);
-    for (const seg of loop.segments) {
-      ctx.bezierCurveTo(
-        ox + seg.c1.x * s,
-        oy + seg.c1.y * s,
-        ox + seg.c2.x * s,
-        oy + seg.c2.y * s,
-        ox + seg.p1.x * s,
-        oy + seg.p1.y * s,
-      );
-    }
-    if (loop.closed) ctx.closePath();
-
-    ctx.globalAlpha = dim ? 0.22 : 1;
-    ctx.strokeStyle = settings.colorLoops || emphasize ? `${strokeColor}${emphasize ? '55' : '33'}` : theme.strokeHalo;
-    ctx.lineWidth = emphasize ? layout.haloWidth * 1.35 : layout.haloWidth;
-    ctx.stroke();
-
-    ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = emphasize ? layout.strokeWidth * 1.24 : layout.strokeWidth;
-    ctx.stroke();
+    drawMaterialLoop({
+      ctx,
+      segments: loop.segments,
+      closed: loop.closed,
+      loopId: loop.loopId,
+      strokeColor,
+      haloColor,
+      strokeWidth: layout.strokeWidth,
+      haloWidth: layout.haloWidth,
+      originX: ox,
+      originY: oy,
+      scale: s,
+      material: materialId,
+      particleDensity,
+      quality,
+      emphasize,
+      dim,
+      patternSeed,
+      isDarkSurface: theme.isDark,
+    });
   };
 
   for (const loop of sliced.loops) {
     if (highlighted !== null && loop.loopId === highlighted) continue;
-    drawSingleLoop(loop, false, highlighted !== null);
+    renderLoop(loop, false, highlighted !== null);
   }
   if (highlighted !== null) {
     const match = sliced.loops.find((l) => l.loopId === highlighted);
-    if (match) drawSingleLoop(match, true, false);
+    if (match) renderLoop(match, true, false);
   }
-  ctx.globalAlpha = 1;
 
   // Animated tracing nib leading the active stroke
   if (sliced.nib && progress > 0 && progress < 1) {
-    const nx = ox + sliced.nib.x * s;
-    const ny = oy + sliced.nib.y * s;
-    const glow = ctx.createRadialGradient(nx, ny, 0, nx, ny, layout.strokeWidth * 3.1);
-    glow.addColorStop(0, theme.nib);
-    glow.addColorStop(0.45, `${theme.nib}66`);
-    glow.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(nx, ny, layout.strokeWidth * 3.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(nx, ny, layout.strokeWidth * 0.72, 0, Math.PI * 2);
-    ctx.fill();
+    drawAnimationNib(
+      ctx,
+      { x: ox + sliced.nib.x * s, y: oy + sliced.nib.y * s },
+      layout.strokeWidth,
+      theme.nib,
+      animStyle,
+      progress,
+      patternSeed,
+    );
   }
-  ctx.restore();
 
-  // Optional occasion line & caption matching SVG export
+  // Optional directional studio lighting on tactile materials/surfaces
+  if (!transparentBg && (surfaceId !== 'theme' || materialId !== 'vector')) {
+    drawLightingOverlay(ctx, layout.width, layout.height, surfaceId, materialId);
+  }
+
+  // Optional occasion, message, sender, name caption & summary matching SVG export
   if (layout.showCaption) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
+    const displayFont = getDisplayFontFamily(layout.typography);
+    const maxTextWidth = layout.width - 64;
 
     if (layout.occasionText) {
       ctx.fillStyle = theme.borderSecondary;
-      ctx.font = `600 ${layout.occasionFontSize}px "Noto Sans Kannada", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Cormorant Garamond", Georgia, serif`;
-      ctx.fillText(layout.occasionText, layout.width / 2, layout.occasionY);
+      ctx.font = `600 ${layout.occasionFontSize}px ${displayFont}`;
+      ctx.fillText(layout.occasionText, layout.width / 2, layout.occasionY, maxTextWidth);
+    }
+
+    if (layout.messageLines.length > 0) {
+      ctx.fillStyle = theme.caption;
+      ctx.font = `italic 500 ${layout.messageFontSize}px ${displayFont}`;
+      layout.messageLines.forEach((line, idx) => {
+        ctx.fillText(
+          line,
+          layout.width / 2,
+          layout.messageStartY + idx * layout.messageLineHeight,
+          maxTextWidth,
+        );
+      });
     }
 
     ctx.fillStyle = theme.caption;
-    ctx.font = `600 ${layout.captionFontSize}px "Noto Sans Kannada", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Cormorant Garamond", Georgia, serif`;
-    ctx.fillText(pattern.normalizedName, layout.width / 2, layout.captionY);
+    ctx.font = `600 ${layout.captionFontSize}px ${displayFont}`;
+    ctx.fillText(pattern.normalizedName, layout.width / 2, layout.captionY, maxTextWidth);
+
+    if (layout.senderText) {
+      ctx.fillStyle = theme.borderSecondary;
+      ctx.font = `500 ${layout.senderFontSize}px "DM Sans", system-ui, -apple-system, sans-serif`;
+      ctx.fillText(layout.senderText, layout.width / 2, layout.senderY, maxTextWidth);
+    }
 
     ctx.fillStyle = theme.captionMuted;
     ctx.font = `500 ${layout.subCaptionFontSize}px "DM Sans", system-ui, -apple-system, sans-serif`;
-    ctx.fillText(formatSubtitle(pattern), layout.width / 2, layout.subCaptionY);
+    ctx.fillText(formatSubtitle(pattern), layout.width / 2, layout.subCaptionY, maxTextWidth);
     ctx.restore();
   }
 
@@ -345,7 +379,7 @@ export function drawKolamToCanvas(
  */
 export function drawEmptyPreviewCanvas(
   ctx: CanvasRenderingContext2D,
-  settings: Pick<RenderSettings, 'border' | 'theme' | 'aspect'>,
+  settings: Pick<RenderSettings, 'border' | 'theme' | 'aspect' | 'surface' | 'quality'>,
   pixelWidth: number,
   pixelHeight: number,
   pulse = 0.5,
@@ -355,15 +389,18 @@ export function drawEmptyPreviewCanvas(
     cols: 7,
     geometry: { width: 14, height: 14 },
   } as unknown as KolamPattern;
+  const surfaceId: SurfaceId = settings.surface ?? 'theme';
+  const quality: QualityPreset = settings.quality ?? 'balanced';
   const layout = computeLayout(dummy, settings.border, false, settings.aspect ?? '1:1');
-  const theme = getTheme(settings.theme);
+  const baseTheme = getTheme(settings.theme);
+  const theme = resolveEffectivePalette(baseTheme, surfaceId);
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, pixelWidth, pixelHeight);
   ctx.scale(pixelWidth / layout.width, pixelHeight / layout.height);
 
-  drawFloorBackground(ctx, layout, theme);
+  drawSurfaceBackground(ctx, surfaceId, baseTheme, layout.width, layout.height, quality);
   for (const shape of buildBorderShapes(settings.border, layout, theme)) {
     drawBorderShape(ctx, shape);
   }

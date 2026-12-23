@@ -1,7 +1,10 @@
-import type { KolamPattern } from '../core/types';
+import type { ExportScope, KolamPattern } from '../core/types';
 import { drawKolamToCanvas, type RenderSettings } from './canvas';
-import { ASPECT_PRESETS } from './layout';
+import { resolveAspectDimensions } from './layout';
+import { buildRasterPdf } from './pdf';
 import { renderAnimatedPatternSvg, renderPatternSvg } from './svg';
+
+export type ResolutionPreset = 'standard' | 'hd' | 'print';
 
 const WEBM_CODEC_CANDIDATES = [
   'video/webm;codecs=vp8',
@@ -9,11 +12,77 @@ const WEBM_CODEC_CANDIDATES = [
   'video/webm',
 ] as const;
 
+const MAX_EXPORT_EDGE = 4096;
+const MAX_EXPORT_PIXELS = 16_000_000;
+
 let activeWebmExport = false;
+
+export interface ExportOptions {
+  readonly scope?: ExportScope;
+  readonly resolution?: ResolutionPreset;
+}
+
+export function applyExportScope(settings: RenderSettings, scope: ExportScope = 'full'): RenderSettings {
+  if (scope === 'artwork') {
+    return {
+      ...settings,
+      border: 'none',
+      showCaption: false,
+      captionPosition: 'none',
+      transparentBg: false,
+    };
+  }
+  if (scope === 'captioned') {
+    return {
+      ...settings,
+      border: 'none',
+      showCaption: true,
+      transparentBg: false,
+    };
+  }
+  if (scope === 'transparent') {
+    return {
+      ...settings,
+      border: 'none',
+      showCaption: false,
+      captionPosition: 'none',
+      transparentBg: true,
+    };
+  }
+  return { ...settings, transparentBg: false };
+}
+
+export function computeExportDimensions(
+  settings: RenderSettings,
+  resolution: ResolutionPreset = 'standard',
+): { width: number; height: number } {
+  const base = resolveAspectDimensions(
+    settings.aspect ?? '1:1',
+    settings.customWidth,
+    settings.customHeight,
+  );
+  const mult = resolution === 'print' ? 1.85 : resolution === 'hd' ? 1.35 : 1;
+  let width = Math.round(base.pngWidth * mult);
+  let height = Math.round(base.pngHeight * mult);
+
+  const edgeCap = Math.max(width, height);
+  if (edgeCap > MAX_EXPORT_EDGE) {
+    const s = MAX_EXPORT_EDGE / edgeCap;
+    width = Math.round(width * s);
+    height = Math.round(height * s);
+  }
+  const area = width * height;
+  if (area > MAX_EXPORT_PIXELS) {
+    const s = Math.sqrt(MAX_EXPORT_PIXELS / area);
+    width = Math.round(width * s);
+    height = Math.round(height * s);
+  }
+  return { width: Math.max(320, width), height: Math.max(320, height) };
+}
 
 export function makeExportFilename(
   pattern: KolamPattern,
-  ext: 'png' | 'svg' | 'webm',
+  ext: 'png' | 'svg' | 'webm' | 'pdf' | 'json',
   suffix?: string,
 ): string {
   const safe = pattern.normalizedName
@@ -27,7 +96,7 @@ export function makeExportFilename(
   return `kolam-writer-${safe || 'pattern'}-${mode}${tag}.${ext}`;
 }
 
-function triggerDownload(blob: Blob, filename: string): void {
+export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -38,44 +107,65 @@ function triggerDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-export function downloadSvg(pattern: KolamPattern, settings: RenderSettings): void {
-  const svg = renderPatternSvg(pattern, settings);
+export function downloadSvg(
+  pattern: KolamPattern,
+  settings: RenderSettings,
+  options: ExportOptions = {},
+): void {
+  const scoped = applyExportScope(settings, options.scope ?? 'full');
+  const suffix = options.scope && options.scope !== 'full' ? options.scope : undefined;
+  const svg = renderPatternSvg(pattern, scoped);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-  triggerDownload(blob, makeExportFilename(pattern, 'svg'));
+  triggerDownload(blob, makeExportFilename(pattern, 'svg', suffix));
 }
 
 export function downloadAnimatedSvg(
   pattern: KolamPattern,
   settings: RenderSettings,
   speed = 1,
+  options: ExportOptions = {},
 ): void {
+  const scoped = applyExportScope(settings, options.scope ?? 'full');
   const baseSec = Math.min(7.2, Math.max(2.6, 1.4 + pattern.geometry.totalLength * 0.026));
   const durationSec = Math.max(1.2, Math.min(10, baseSec / Math.max(0.25, speed)));
-  const svg = renderAnimatedPatternSvg(pattern, settings, durationSec);
+  const svg = renderAnimatedPatternSvg(pattern, scoped, durationSec);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-  triggerDownload(blob, makeExportFilename(pattern, 'svg', 'animated'));
+  const suffix =
+    options.scope && options.scope !== 'full' ? `${options.scope}-animated` : 'animated';
+  triggerDownload(blob, makeExportFilename(pattern, 'svg', suffix));
 }
 
 export async function downloadPng(
   pattern: KolamPattern,
   settings: RenderSettings,
+  options: ExportOptions = {},
 ): Promise<{ width: number; height: number }> {
-  const dims = ASPECT_PRESETS[settings.aspect ?? '1:1'];
+  const scope = options.scope ?? 'full';
+  const scoped: RenderSettings = {
+    ...applyExportScope(settings, scope),
+    quality: options.resolution === 'print' || options.resolution === 'hd' ? 'export' : (settings.quality ?? 'balanced'),
+  };
+  const dims = computeExportDimensions(scoped, options.resolution ?? 'standard');
   const canvas = document.createElement('canvas');
-  canvas.width = dims.pngWidth;
-  canvas.height = dims.pngHeight;
+  canvas.width = dims.width;
+  canvas.height = dims.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Could not create 2D canvas context for PNG export.');
   }
-  if (settings.showCaption && typeof document !== 'undefined' && 'fonts' in document) {
+  if (scoped.showCaption && typeof document !== 'undefined' && 'fonts' in document) {
     try {
       await document.fonts.ready;
     } catch {
       // Proceed with fallback fonts cleanly.
     }
   }
-  drawKolamToCanvas(ctx, pattern, settings, 1, dims.pngWidth, dims.pngHeight);
+  drawKolamToCanvas(ctx, pattern, scoped, 1, dims.width, dims.height);
+
+  const suffixParts: string[] = [];
+  if (scope !== 'full') suffixParts.push(scope);
+  if (options.resolution && options.resolution !== 'standard') suffixParts.push(options.resolution);
+  const suffix = suffixParts.length > 0 ? suffixParts.join('-') : undefined;
 
   await new Promise<void>((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -83,12 +173,62 @@ export async function downloadPng(
         reject(new Error('PNG export failed to generate image data.'));
         return;
       }
-      triggerDownload(blob, makeExportFilename(pattern, 'png'));
+      triggerDownload(blob, makeExportFilename(pattern, 'png', suffix));
       resolve();
     }, 'image/png');
   });
 
-  return { width: dims.pngWidth, height: dims.pngHeight };
+  return dims;
+}
+
+export async function downloadPdf(
+  pattern: KolamPattern,
+  settings: RenderSettings,
+  options: ExportOptions = {},
+): Promise<{ width: number; height: number }> {
+  const scope = options.scope === 'transparent' ? 'artwork' : (options.scope ?? 'full');
+  const scoped: RenderSettings = {
+    ...applyExportScope(settings, scope),
+    quality: 'export',
+    transparentBg: false,
+  };
+  const dims = computeExportDimensions(scoped, options.resolution ?? 'print');
+  const canvas = document.createElement('canvas');
+  canvas.width = dims.width;
+  canvas.height = dims.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not create 2D canvas context for PDF export.');
+
+  if (scoped.showCaption && typeof document !== 'undefined' && 'fonts' in document) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Fallback gracefully
+    }
+  }
+  drawKolamToCanvas(ctx, pattern, scoped, 1, dims.width, dims.height);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  const base64 = dataUrl.split(',')[1] ?? '';
+  const binStr = atob(base64);
+  const jpegBytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    jpegBytes[i] = binStr.charCodeAt(i);
+  }
+
+  const isA4 = scoped.aspect === 'a4';
+  const pdfBytes = buildRasterPdf({
+    jpegBytes,
+    pixelWidth: dims.width,
+    pixelHeight: dims.height,
+    title: `Kolam Writer - ${pattern.normalizedName}`,
+    pageWidthPt: isA4 ? 595.28 : undefined,
+    pageHeightPt: isA4 ? 841.89 : undefined,
+  });
+
+  const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
+  triggerDownload(blob, makeExportFilename(pattern, 'pdf', scope === 'full' ? 'print' : `${scope}-print`));
+  return dims;
 }
 
 export function getSupportedWebmMimeType(): string | null {
@@ -145,7 +285,11 @@ export async function downloadWebm(
   let frameHandle: number | null = null;
 
   try {
-    const dims = ASPECT_PRESETS[settings.aspect ?? '1:1'];
+    const dims = resolveAspectDimensions(
+      settings.aspect ?? '1:1',
+      settings.customWidth,
+      settings.customHeight,
+    );
     const scaleFactor =
       dims.logicalWidth >= dims.logicalHeight ? 1080 / dims.logicalWidth : 900 / dims.logicalWidth;
     const width = Math.round((dims.logicalWidth * scaleFactor) / 2) * 2;
@@ -186,7 +330,6 @@ export async function downloadWebm(
     const totalMs = drawMs + holdMs;
 
     drawKolamToCanvas(ctx, pattern, settings, 0, width, height);
-    // Timeslice flushing avoids empty single-buffer flushes on some Chromium builds.
     recorder.start(200);
     videoTrack?.requestFrame?.();
 
