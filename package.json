@@ -1,0 +1,19 @@
+{
+  "name": "kolam-writer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Turn English or Kannada names into kolam-inspired mirror-curve drawings.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  }
+}
