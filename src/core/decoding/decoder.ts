@@ -387,7 +387,7 @@ export function decodeKolamGrid(
       steps.push({
         step: 7,
         title: 'Reconstruct normalized name',
-        beginner: `Decoded combined kolam: "${pair.displayLabel}".`,
+        beginner: `Decoded combined kolam-inspired name art: "${pair.displayLabel}".`,
         advanced: `Normalized pair: ["${pair.primary.normalizedName}", "${pair.secondary.normalizedName}"]`,
         ok: true,
       });

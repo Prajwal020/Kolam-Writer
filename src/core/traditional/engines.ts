@@ -123,7 +123,7 @@ export function generateSikkuInterpretation(size = 5, unify = true): Traditional
         detail: sym.eightFold ? 'D₄' : sym.horizontal && sym.vertical ? 'D₂' : sym.horizontal ? 'H' : sym.vertical ? 'V' : 'Asymmetric',
       },
     ],
-    citations: ['Siromoney et al. (1974)', 'Gerdes (1997)', 'Ascher (2002)', 'Nagarajan (2018/2019)'],
+    citations: ['Siromoney et al. (1974)', 'Ascher (2002)', 'Nagarajan (2018)'],
   };
 }
 
@@ -170,7 +170,7 @@ export function generateDiamondIduPulli(peakWidth = 5): TraditionalPattern {
       { label: 'Every dot enclosed', passed: primitives.length >= dotGrid.dots.length, detail: 'Each pulli wrapped inside closed curve' },
       { label: 'Independent geometry', passed: true, detail: 'Does not assume rectangular gcd(m, n)' },
     ],
-    citations: ['Ascher (2002)', 'Nagarajan (2018/2019)'],
+    citations: ['UNVERIFIED page-level terminology attribution (idu/sandhi pulli); general kolam refs: Ascher (2002), Nagarajan (2018)'],
   };
 }
 
@@ -229,7 +229,7 @@ export function generateMugguStar(size = 5): TraditionalPattern {
       { label: '8-fold polygonal alignment', passed: true, detail: 'Dot-to-dot geometric chords (not mirror curves)' },
       { label: 'Closed primary polygons', passed: true, detail: '3 concentric closed polygons verified' },
     ],
-    citations: ['IGNCA / regional documentation of chukkala & geetala muggulu (algorithmic interpretation)'],
+    citations: ['UNVERIFIED — specific archive/book reference for chukkala muggu not yet cited'],
   };
 }
 
@@ -295,7 +295,7 @@ export function generateKarnatakaRangoli(petals = 8): TraditionalPattern {
       { label: 'Separate from mirror curves', passed: true, detail: 'Uses polar Bézier petals, not pulli mirror bounce' },
       { label: 'Closed petal contours', passed: true, detail: `${pCount} closed petal paths` },
     ],
-    citations: ['Contemporary algorithmic interpretation inspired by Karnataka radial doorway rangoli'],
+    citations: ['UNVERIFIED — specific archive/book reference for Karnataka doorway rangoli not yet cited'],
   };
 }
 
@@ -351,6 +351,6 @@ export function generateKeralaPookalam(rings = 4): TraditionalPattern {
       { label: 'Radial centering', passed: true, detail: `${rCount} nested scalloped botanical rings` },
       { label: 'Cultural separation', passed: true, detail: 'Clearly distinct from Tamil pulli/sikku kolam' },
     ],
-    citations: ['Regional Onam floral carpet tradition — visual algorithmic interpretation only'],
+    citations: ['UNVERIFIED — specific archive/book reference for Onam pookalam construction rules not yet cited'],
   };
 }

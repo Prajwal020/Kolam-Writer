@@ -85,9 +85,10 @@ export const REGIONAL_TRADITIONS: readonly RegionalTradition[] = [
       'Continuous closed curves weave around straight (ner pulli) dots without touching them. This app offers a mirror-curve algorithmic interpretation inspired by that principle.',
     authenticityLabel: 'Algorithmic interpretation of documented tradition',
     citations: [
-      'Siromoney, G., Siromoney, R., & Krithivasan, K. (1974). Array grammars and kolam. Computer Graphics and Image Processing, 3(1), 63–82.',
-      'Ascher, M. (2002). The Kolam Tradition. American Scientist, 90(1), 56–63.',
-      'Nagarajan, V. (2018/2019). Feeding a Thousand Souls: Women, Ritual, and Ecology in India. Oxford University Press.',
+      'VERIFIED — Siromoney, G., Siromoney, R., & Krithivasan, K. (1974). Array grammars and kolam. Computer Graphics and Image Processing, 3(1), 63–82. DOI: 10.1016/0146-664X(74)90011-2.',
+      'VERIFIED — Ascher, M. (2002). The Kolam Tradition. American Scientist, 90(1), 56–63.',
+      'VERIFIED — Nagarajan, V. (2018; 2019 print copyright in some editions). Feeding a Thousand Souls: Women, Ritual, and Ecology in India—An Exploration of the Kōlam. Oxford University Press (ISBN 9780195170825 hc / 9780190858070 pb).',
+      'Math model note (not a kolam historical source): mirror-curve mathematics is formalized via Chokwe/Lunda sona designs in Gerdes, P. (1997), Computers & Graphics 21(3), 371–378 (DOI: 10.1016/S0097-8493(97)00015-0), and Gerdes, P. (1999), Geometry from Africa, MAA, Ch. 4.',
     ],
   },
   {
@@ -96,13 +97,13 @@ export const REGIONAL_TRADITIONS: readonly RegionalTradition[] = [
     shortLabel: 'Tamil: Idu Diamond',
     region: 'Tamil Nadu',
     summary:
-      'Staggered dot grids where alternate rows sit in the gaps (sandhi) between neighboring rows, expanding and tapering symmetrically (e.g., 1–3–5–3–1).',
+      'Staggered dot grids where alternate rows sit in the gaps between neighboring rows, expanding and tapering symmetrically (e.g., 1–3–5–3–1).',
     constructionNote:
       'Modeled with its own staggered diamond enclosure geometry — never forced through the rectangular gcd(m, n) mirror-curve rule.',
     authenticityLabel: 'Algorithmic interpretation of staggered dot-grid geometry',
     citations: [
-      'Ascher, M. (2002). The Kolam Tradition. American Scientist, 90(1), 56–63.',
-      'Nagarajan, V. (2018/2019). Feeding a Thousand Souls. Oxford University Press.',
+      'UNVERIFIED (page-level attribution) — Tamil terms "idu pulli" / "sandhi pulli" and the "1–3–5–3–1" layout have not yet been verified against full text of Ascher (2002) or Nagarajan (2018).',
+      'VERIFIED (general kolam source) — Ascher, M. (2002). The Kolam Tradition. American Scientist, 90(1), 56–63.',
     ],
   },
   {
@@ -111,12 +112,12 @@ export const REGIONAL_TRADITIONS: readonly RegionalTradition[] = [
     shortLabel: 'Andhra: Muggu',
     region: 'Andhra Pradesh & Telangana',
     summary:
-      'Morning threshold floor art drawn with limestone powder (muggupudi) or rice flour, spanning dot-grid designs (chukkala muggulu) and festival geometric forms.',
+      'Distinct regional threshold floor-art tradition (separate from Tamil kolam), often using powder dot-grid layouts.',
     constructionNote:
-      'Represented here via dot-to-dot polygonal star chords rather than mirror curves, keeping geometric families distinct.',
-    authenticityLabel: 'Simplified geometric interpretation — not an exhaustive muggu catalog',
+      'Represented here via dot-to-dot polygonal star chords rather than mirror curves, keeping geometric families distinct. Not claimed to be a comprehensive or traditional muggu catalog.',
+    authenticityLabel: 'Simplified algorithmic interpretation — distinct from kolam',
     citations: [
-      'Regional documentation of chukkala muggulu traditions (no direct practitioner consultation claimed).',
+      'UNVERIFIED — Specific book, paper, or archive citation for chukkala muggu / muggupudi details has not yet been verified.',
     ],
   },
   {
@@ -125,12 +126,12 @@ export const REGIONAL_TRADITIONS: readonly RegionalTradition[] = [
     shortLabel: 'Karnataka: Rangoli',
     region: 'Karnataka',
     summary:
-      'Threshold designs blending dotted frameworks, geometric stars, and floral radial motifs, commonly drawn daily and expanded for festivals such as Ugadi and Deepavali.',
+      'Distinct regional threshold art tradition (separate from Tamil kolam and Kerala pookalam), often combining geometric and floral forms.',
     constructionNote:
-      'Rendered with a dedicated polar petal geometry rather than re-labeling rectangular mirror curves.',
-    authenticityLabel: 'Contemporary algorithmic interpretation',
+      'Rendered with a dedicated polar petal geometry rather than re-labeling rectangular mirror curves or kolam name art.',
+    authenticityLabel: 'Algorithmic interpretation — distinct from kolam',
     citations: [
-      'General South Indian regional floor-art documentation (no direct practitioner consultation claimed).',
+      'UNVERIFIED — Specific book, paper, or archive citation for Karnataka doorway rangoli conventions has not yet been verified.',
     ],
   },
   {
@@ -141,10 +142,10 @@ export const REGIONAL_TRADITIONS: readonly RegionalTradition[] = [
     summary:
       'A distinct harvest-season tradition associated with Onam, arranged using layered fresh flower petals and leaves in concentric circles rather than drawn powder lines.',
     constructionNote:
-      'Modeled separately as nested scalloped botanical rings — explicitly not a pulli/mirror-curve kolam.',
-    authenticityLabel: 'Visual algorithmic interpretation of concentric floral arrangement',
+      'Modeled separately as nested scalloped botanical rings — explicitly not a pulli kolam, muggu, rangoli, or name-encoded pattern.',
+    authenticityLabel: 'Algorithmic interpretation — distinct from kolam',
     citations: [
-      'Documented Onam floral carpet tradition (no direct practitioner consultation claimed).',
+      'UNVERIFIED — Specific book, paper, or archive citation for Onam pookalam construction rules has not yet been verified.',
     ],
   },
 ];
@@ -158,22 +159,22 @@ export interface KnowledgeArticle {
 export const KNOWLEDGE_LIBRARY: readonly KnowledgeArticle[] = [
   {
     title: 'What kolam is & everyday context',
-    body: 'Kolam refers to ephemeral threshold art drawn largely by women in Tamil Nadu (and related practices across South India) at dawn, traditionally with coarse rice flour that can also feed small creatures such as ants and birds.',
-    citations: 'Nagarajan, V. (2018/2019), Oxford University Press.',
+    body: 'Kolam refers to ephemeral threshold art drawn largely by women in Tamil Nadu before dawn using rice flour, serving both as daily ritual art and as nourishment for small creatures such as ants, insects, and birds.',
+    citations: 'VERIFIED — Nagarajan, V. (2018; 2019 copyright in some editions), Oxford University Press; Ascher, M. (2002), American Scientist, 90(1), 56–63.',
   },
   {
     title: 'Traditional materials vs digital rendering',
-    body: 'Historically practiced with dry or wet rice flour, limestone powder, natural turmeric/vermilion pigments, or fresh petals (pookalam). Digital textures in Kolam Writer are procedural simulations meant for visual appreciation and study.',
-    citations: 'Nagarajan (2018/2019); regional documentation.',
+    body: 'Tamil kolam traditionally uses rice flour (Nagarajan 2018). Other regional practices use distinct materials such as floral petals (pookalam) or stone/mineral powders (UNVERIFIED source needed for specific regional pigment terms). Digital textures in this app are procedural simulations, not authentic materials.',
+    citations: 'VERIFIED (rice flour / Tamil kolam) — Nagarajan (2018), OUP. UNVERIFIED — specific sources for muggupudi/regional pigments not yet cited.',
   },
   {
-    title: 'Why researchers study kolam in computer science',
-    body: 'Formal grammar researchers showed that dot-based kolam families can be generated recursively like 2D picture languages, while ethnomathematicians modeled looping designs using mirror curves and symmetry groups.',
-    citations: 'Siromoney et al. (1974), CGIP 3(1); Gerdes (1997), Computers & Graphics 21(3); Gerdes (2000), MAA.',
+    title: 'Why researchers study kolam & mirror curves',
+    body: 'Siromoney et al. (1974) modeled kolam structures with formal 2D array grammars. Separately, Gerdes (1997, 1999) formalized mirror-curve mathematics through Chokwe/Lunda sona sand drawings — this app borrows the mirror-curve math for kolam-inspired name art without conflating African sona and South Indian kolam traditions.',
+    citations: 'VERIFIED — Siromoney et al. (1974), CGIP 3(1), 63–82; Gerdes (1997), Computers & Graphics 21(3), 371–378; Gerdes (1999), Geometry from Africa, MAA, Ch. 4.',
   },
   {
     title: 'Research scope & honest limitations',
-    body: 'No direct interviews or field consultations with traditional practitioners were conducted for this project. All name-encoded patterns are modern kolam-inspired mirror curves, and every regional generator is labeled as an algorithmic interpretation rather than culturally authenticated ritual art.',
+    body: 'No direct interviews or field consultations with traditional practitioners were conducted for this project. Name Art (letters to mirrors) is this app’s own modern method — not a traditional practice. Kolam, muggu, rangoli, and pookalam are distinct traditions, and every generator in Traditions is labeled as an algorithmic interpretation.',
     citations: 'Kolam Writer methodology statement.',
   },
 ];
