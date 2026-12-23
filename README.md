@@ -132,3 +132,9 @@ The repo ships with `base: './'` in `vite.config.ts` and `.github/workflows/depl
 ## Tech Stack
 
 TypeScript (strict mode) · Vite · HTML5 Canvas · SVG (static & CSS-animated) · WebM (`MediaRecorder`) · Service Worker PWA · Vitest — **zero runtime npm dependencies**.
+
+---
+
+## License
+
+MIT License — see [LICENSE](./LICENSE). Artwork exported from your own inputs (SVG, PNG, WebM) is free to use personally or commercially.
