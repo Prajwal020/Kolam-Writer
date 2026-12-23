@@ -91,6 +91,39 @@ export { analyzePattern, formatSymmetryLabel } from './analysis/metrics';
 export type { CharacterTraceEntry, PatternMetricsReport } from './analysis/metrics';
 export { MATH_CHALLENGES, evaluateChallenge } from './challenges/challenges';
 export type { ChallengeOptimality, MathChallenge, ChallengeCheckResult } from './challenges/challenges';
+export {
+  buildNerPulliGrid,
+  buildDiamondIduPulliGrid,
+  buildStaggeredHexGrid,
+  buildRadialRingGrid,
+  validateDotGridSymmetry,
+} from './traditional/dotGrids';
+export type { TraditionalGridKind, DotPoint, TraditionalDotGrid } from './traditional/dotGrids';
+export {
+  generateSikkuInterpretation,
+  generateDiamondIduPulli,
+  generateMugguStar,
+  generateKarnatakaRangoli,
+  generateKeralaPookalam,
+} from './traditional/engines';
+export type {
+  TraditionFamilyId,
+  SvgPrimitive,
+  ValidationCheck,
+  TraditionalPattern,
+} from './traditional/engines';
+export {
+  MOTIF_LIBRARY,
+  REGIONAL_TRADITIONS,
+  KNOWLEDGE_LIBRARY,
+  INSPIRATION_COLLECTIONS,
+} from './traditional/catalog';
+export type {
+  MotifSpec,
+  RegionalTradition,
+  KnowledgeArticle,
+  CollectionPreset,
+} from './traditional/catalog';
 export type {
   Bit,
   Script,
