@@ -28,6 +28,7 @@ export interface AppRefs {
   readonly loopTooltip: HTMLDivElement;
   readonly emptyOverlay: HTMLDivElement;
   readonly metricsStrip: HTMLDivElement;
+  readonly symmetryNote: HTMLParagraphElement;
   readonly openHowBtn: HTMLButtonElement;
   readonly playPauseBtn: HTMLButtonElement;
   readonly replayBtn: HTMLButtonElement;
@@ -126,30 +127,30 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
           </div>
 
           <div id="metrics-strip" class="metrics-strip" aria-live="polite"></div>
+          <p id="symmetry-note" class="symmetry-note" aria-live="polite" hidden></p>
           <p id="ui-hover-hint" class="input-helper" style="text-align:center;margin:0;"></p>
         </section>
 
         <aside class="controls-panel" aria-label="Pattern controls">
           <div class="panel-section">
             <div class="mode-tabs" role="tablist" aria-label="Name mode">
-              <button type="button" role="tab" id="tab-single" class="mode-tab" aria-selected="true"></button>
-              <button type="button" role="tab" id="tab-pair" class="mode-tab" aria-selected="false"></button>
+              <button type="button" role="tab" id="tab-single" class="mode-tab" aria-selected="true" aria-controls="single-inputs" tabindex="0"></button>
+              <button type="button" role="tab" id="tab-pair" class="mode-tab" aria-selected="false" aria-controls="pair-inputs" tabindex="-1"></button>
             </div>
 
-            <div id="single-inputs" class="input-group">
+            <div id="single-inputs" class="input-group" role="tabpanel" aria-labelledby="tab-single">
               <label for="name-input" id="ui-single-label" class="field-label"></label>
               <input
                 id="name-input"
                 class="text-input"
                 type="text"
-                maxlength="48"
                 autocomplete="off"
                 spellcheck="false"
                 aria-describedby="name-helper name-error"
               />
             </div>
 
-            <div id="pair-inputs" class="input-group" hidden>
+            <div id="pair-inputs" class="input-group" role="tabpanel" aria-labelledby="tab-pair" hidden>
               <div class="pair-row">
                 <div>
                   <label for="pair-a-input" id="ui-first-label" class="field-label"></label>
@@ -157,10 +158,10 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
                     id="pair-a-input"
                     class="text-input"
                     type="text"
-                    maxlength="48"
                     placeholder="Ram"
                     autocomplete="off"
                     spellcheck="false"
+                    aria-describedby="name-helper name-error"
                   />
                 </div>
                 <button type="button" id="swap-btn" class="btn btn-secondary btn-icon swap-btn" title="Swap names (A + B = B + A)" aria-label="Swap first and second name">
@@ -172,10 +173,10 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
                     id="pair-b-input"
                     class="text-input"
                     type="text"
-                    maxlength="48"
                     placeholder="Sita"
                     autocomplete="off"
                     spellcheck="false"
+                    aria-describedby="name-helper name-error"
                   />
                 </div>
               </div>
@@ -273,7 +274,6 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
               id="occasion-input"
               class="text-input"
               type="text"
-              maxlength="48"
               autocomplete="off"
               spellcheck="false"
             />
@@ -320,6 +320,7 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
     loopTooltip: document.getElementById('loop-tooltip') as HTMLDivElement,
     emptyOverlay: document.getElementById('empty-overlay') as HTMLDivElement,
     metricsStrip: document.getElementById('metrics-strip') as HTMLDivElement,
+    symmetryNote: document.getElementById('symmetry-note') as HTMLParagraphElement,
     openHowBtn: document.getElementById('open-how-btn') as HTMLButtonElement,
     playPauseBtn: document.getElementById('play-pause-btn') as HTMLButtonElement,
     replayBtn: document.getElementById('replay-btn') as HTMLButtonElement,

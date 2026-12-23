@@ -154,8 +154,10 @@ export function bindAppControls(deps: ControlsDeps): {
 
     refs.tabSingle.classList.toggle('is-active', !state.share.combineMode);
     refs.tabSingle.setAttribute('aria-selected', String(!state.share.combineMode));
+    refs.tabSingle.tabIndex = state.share.combineMode ? -1 : 0;
     refs.tabPair.classList.toggle('is-active', state.share.combineMode);
     refs.tabPair.setAttribute('aria-selected', String(state.share.combineMode));
+    refs.tabPair.tabIndex = state.share.combineMode ? 0 : -1;
     refs.singleInputs.hidden = state.share.combineMode;
     refs.pairInputs.hidden = !state.share.combineMode;
 
@@ -201,20 +203,33 @@ export function bindAppControls(deps: ControlsDeps): {
   }
 
   function updateMetricsAndErrors(): void {
+    const setInvalid = (el: HTMLInputElement, invalid: boolean): void => {
+      el.classList.toggle('is-invalid', invalid);
+      if (invalid) el.setAttribute('aria-invalid', 'true');
+      else el.removeAttribute('aria-invalid');
+    };
+
     if (state.currentError) {
       refs.errorBox.hidden = false;
       refs.errorText.textContent = state.currentError.message;
       refs.stripJoinersBtn.hidden = !state.currentError.hasJoiner;
-      refs.nameInput.classList.add('is-invalid');
-      refs.pairAInput.classList.add('is-invalid');
-      refs.pairBInput.classList.add('is-invalid');
+      setInvalid(refs.nameInput, !state.share.combineMode);
+      const pairAMissing = state.share.combineMode && state.share.name.trim().length === 0;
+      const pairBMissing = state.share.combineMode && state.share.partnerName.trim().length === 0;
+      if (state.share.combineMode && (pairAMissing || pairBMissing)) {
+        setInvalid(refs.pairAInput, pairAMissing);
+        setInvalid(refs.pairBInput, pairBMissing);
+      } else {
+        setInvalid(refs.pairAInput, state.share.combineMode);
+        setInvalid(refs.pairBInput, state.share.combineMode);
+      }
     } else {
       refs.errorBox.hidden = true;
       refs.errorText.textContent = '';
       refs.stripJoinersBtn.hidden = true;
-      refs.nameInput.classList.remove('is-invalid');
-      refs.pairAInput.classList.remove('is-invalid');
-      refs.pairBInput.classList.remove('is-invalid');
+      setInvalid(refs.nameInput, false);
+      setInvalid(refs.pairAInput, false);
+      setInvalid(refs.pairBInput, false);
     }
 
     const pattern = state.currentPattern;
@@ -233,27 +248,34 @@ export function bindAppControls(deps: ControlsDeps): {
 
     refs.mergeBar.hidden = !(pattern && pattern.oneLine && pattern.flips.length > 0);
     refs.metricsStrip.innerHTML = '';
+    refs.symmetryNote.hidden = true;
+    refs.symmetryNote.textContent = '';
     if (!pattern) return;
 
     const makeChip = (label: string, value: string, highlight = false) => {
       const span = document.createElement('span');
       span.className = highlight ? 'metric-chip is-highlight' : 'metric-chip';
       if (label) {
-        span.innerHTML = `${label}: <strong>${value}</strong>`;
+        span.append(document.createTextNode(`${label}: `));
+        const strong = document.createElement('strong');
+        strong.textContent = value;
+        span.append(strong);
       } else {
         span.textContent = value;
       }
       return span;
     };
 
-    refs.metricsStrip.append(makeChip('Grid', `${pattern.rows}×${pattern.cols}`));
-    refs.metricsStrip.append(makeChip('Bits', `${pattern.bits.length}/${pattern.capacity}`));
-    if (pattern.oneLine && pattern.flips.length > 0) {
-      refs.metricsStrip.append(makeChip('Loops', `${pattern.baseLoopCount} → 1 (${pattern.flips.length} flips)`));
-    } else {
-      refs.metricsStrip.append(makeChip('Loops', `${pattern.loopCount}`));
-    }
-    const symText = pattern.symmetryFlags.eightFold
+    const modeLabel = (mode: SymmetryMode): string =>
+      mode === 'd4'
+        ? '8-fold (D₄)'
+        : mode === 'c4'
+          ? 'Spin (C₄)'
+          : mode === 'd2'
+            ? '4-fold (D₂)'
+            : 'Asymmetric';
+
+    const achievedLabel = pattern.symmetryFlags.eightFold
       ? '8-fold (D₄)'
       : pattern.symmetryFlags.rotational90
         ? 'Spin (C₄)'
@@ -264,9 +286,32 @@ export function bindAppControls(deps: ControlsDeps): {
               pattern.symmetryFlags.rotational180
             ? '2-fold'
             : 'Asymmetric';
-    refs.metricsStrip.append(makeChip('Symmetry', symText));
+
+    const requestedLabel = modeLabel(pattern.symmetryMode);
+
+    refs.metricsStrip.append(makeChip('Grid', `${pattern.rows}×${pattern.cols}`));
+    refs.metricsStrip.append(makeChip('Bits', `${pattern.bits.length}/${pattern.capacity}`));
+    if (pattern.oneLine && pattern.flips.length > 0) {
+      refs.metricsStrip.append(makeChip('Loops', `${pattern.baseLoopCount} → 1 (${pattern.flips.length} flips)`));
+    } else {
+      refs.metricsStrip.append(makeChip('Loops', `${pattern.loopCount}`));
+    }
+    refs.metricsStrip.append(makeChip('Symmetry', achievedLabel));
     if (pattern.isCombined) {
       refs.metricsStrip.append(makeChip('', 'A + B = B + A', true));
+    }
+
+    // Explicitly explain whenever one-line unification had to give up requested symmetry.
+    if (pattern.oneLine && pattern.flips.length > 0 && achievedLabel !== requestedLabel) {
+      const steps = new Set(pattern.flips.map((f) => f.stepIndex)).size;
+      const fourFoldSteps = new Set(
+        pattern.flips.filter((f) => f.stepSymmetry === 'four-fold').map((f) => f.stepIndex),
+      ).size;
+      refs.symmetryNote.textContent =
+        `Requested ${requestedLabel}, achieved ${achievedLabel}: one-line mode flipped ${pattern.flips.length} bridge ${pattern.flips.length === 1 ? 'site' : 'sites'} across ${steps} ${steps === 1 ? 'step' : 'steps'}` +
+        (fourFoldSteps > 0 ? ` (${fourFoldSteps} four-fold symmetric)` : '') +
+        ` to connect ${pattern.baseLoopCount} loops into 1.`;
+      refs.symmetryNote.hidden = false;
     }
   }
 
@@ -305,7 +350,9 @@ export function bindAppControls(deps: ControlsDeps): {
           hasJoiner: false,
         };
       } else {
-        const hasJoiner = result.invalidChars?.some((c) => c === '\u200c' || c === '\u200d') ?? false;
+        const hasJoiner =
+          result.code === 'INVALID_CHARS' &&
+          (result.invalidChars?.some((c) => c === '\u200c' || c === '\u200d') ?? false);
         state.currentError = { message: result.error, hasJoiner };
       }
       state.isPlaying = false;
@@ -529,8 +576,8 @@ export function bindAppControls(deps: ControlsDeps): {
       await navigator.clipboard.writeText(url);
       showToast(getUiStrings(state.share.lang).linkCopied);
     } catch {
-      window.history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname);
-      showToast('Link updated in the address bar.');
+      window.history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname + window.location.search);
+      showToast('Copy failed — link updated in the address bar.');
     }
   });
 
@@ -590,8 +637,15 @@ export function bindAppControls(deps: ControlsDeps): {
 
   document.addEventListener('keydown', (e) => {
     if (drawer.isOpen()) return;
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') {
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (
+      target?.isContentEditable ||
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      tag === 'BUTTON'
+    ) {
       return;
     }
     if (e.key === ' ' && state.currentPattern) {
