@@ -2,7 +2,7 @@
 
 Turn English or Kannada names into deterministic, **kolam-inspired** geometric drawings using diagonal mirror curves. Built with pure TypeScript, HTML5 Canvas for smooth stroke-by-stroke animation, shared vector geometry for crisp SVG & PNG export, and Vitest for verification — completely client-side with no backend.
 
-**Live demo (once GitHub Pages is enabled):** `https://prajwal020.github.io/Kolam-Writer/`
+**Live Demo:** [https://prajwal020.github.io/Kolam-Writer/](https://prajwal020.github.io/Kolam-Writer/)
 
 > **Cultural note:** Every drawing produced by Kolam Writer is a **kolam-inspired** algorithmic mirror curve. It takes visual inspiration from South Indian dot-and-loop floor art (*pulli* / *sikku* kolam), without claiming to follow every traditional rule or regional convention.
 
