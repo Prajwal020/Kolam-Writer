@@ -29,9 +29,12 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "icons": "node scripts/generate-icons.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "typescript": "^5.8.2",
     "vite": "^6.2.0",
     "vitest": "^3.0.9"

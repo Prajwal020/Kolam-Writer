@@ -1,0 +1,412 @@
+import { readFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const SHOT_DIR = join(process.cwd(), 'tests', 'e2e', 'screenshots');
+mkdirSync(SHOT_DIR, { recursive: true });
+
+function readPngDimensions(buf: Buffer): { width: number; height: number } {
+  // Verify PNG signature
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  for (let i = 0; i < 8; i++) {
+    expect(buf[i]).toBe(sig[i]);
+  }
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+  };
+}
+
+async function waitForComplete(page: Page): Promise<void> {
+  await expect(page.locator('#progress-label')).toHaveText('100%', { timeout: 12_000 });
+}
+
+test.describe('Kolam Writer production-hardening E2E', () => {
+  test('Bugs 1-3: hidden inputs, joiner button scoping, mode switching, ARIA, swap, and samples', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.goto('/');
+
+    // Bug 1: single and pair inputs must NOT show simultaneously
+    await expect(page.locator('#single-inputs')).toBeVisible();
+    await expect(page.locator('#pair-inputs')).toBeHidden();
+    await expect(page.locator('#pair-a-input')).not.toBeVisible();
+
+    // Bug 2: "Remove invisible joiners" must stay hidden on unrelated errors
+    await page.fill('#name-input', 'Ada123');
+    await expect(page.locator('#name-error')).toBeVisible();
+    await expect(page.locator('#name-error')).toContainText('Unsupported characters');
+    await expect(page.locator('#strip-joiners-btn')).toBeHidden();
+    await expect(page.locator('#name-input')).toHaveAttribute('aria-invalid', 'true');
+
+    // Joiner error DOES reveal the button, and clicking it fixes the input
+    await page.fill('#name-input', 'ರ\u0CCD\u200Dಮ');
+    await expect(page.locator('#strip-joiners-btn')).toBeVisible();
+    await page.click('#strip-joiners-btn');
+    await expect(page.locator('#name-error')).toBeHidden();
+    await expect(page.locator('#strip-joiners-btn')).toBeHidden();
+    await expect(page.locator('#name-input')).not.toHaveAttribute('aria-invalid');
+
+    // Bug 3: keyboard tab switching keeps state & ARIA synced
+    await page.fill('#name-input', 'ADA');
+    await page.focus('#tab-single');
+    await expect(page.locator('#tab-single')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#tab-single')).toHaveAttribute('tabindex', '0');
+    await expect(page.locator('#tab-pair')).toHaveAttribute('tabindex', '-1');
+
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#tab-pair')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#single-inputs')).toBeHidden();
+    await expect(page.locator('#pair-inputs')).toBeVisible();
+    await expect(page.locator('#pair-a-input')).toHaveValue('ADA');
+    // Only missing second field should be aria-invalid
+    await expect(page.locator('#pair-a-input')).not.toHaveAttribute('aria-invalid');
+    await expect(page.locator('#pair-b-input')).toHaveAttribute('aria-invalid', 'true');
+
+    // Pair sample chip fills both fields and draws
+    await page.locator('#sample-chips button', { hasText: 'RAM + SITA' }).click();
+    await expect(page.locator('#pair-a-input')).toHaveValue('RAM');
+    await expect(page.locator('#pair-b-input')).toHaveValue('SITA');
+    await expect(page.locator('#name-error')).toBeHidden();
+    await waitForComplete(page);
+    const canvasBeforeSwap = await page.locator('#kolam-canvas').screenshot();
+
+    // Swap yields identical canvas pixels
+    await page.click('#swap-btn');
+    await expect(page.locator('#pair-a-input')).toHaveValue('SITA');
+    await expect(page.locator('#pair-b-input')).toHaveValue('RAM');
+    const canvasAfterSwap = await page.locator('#kolam-canvas').screenshot();
+    expect(Buffer.compare(canvasBeforeSwap, canvasAfterSwap)).toBe(0);
+
+    // Switch back to single via ArrowLeft keeps valid name
+    await page.focus('#tab-pair');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#single-inputs')).toBeVisible();
+    await expect(page.locator('#pair-inputs')).toBeHidden();
+    await expect(page.locator('#name-input')).toHaveValue('SITA');
+    await expect(page.locator('#name-error')).toBeHidden();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('all 5 scripts, symmetry modes, one-line symmetry note, merge player, animation controls & shortcuts', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 960 },
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/');
+
+    // All 5 scripts generate cleanly and complete immediately under reduced motion
+    for (const sample of ['ADA', 'ಕನ್ನಡ', 'नमस्ते', 'தமிழ்', 'తెలుగు']) {
+      await page.fill('#name-input', sample);
+      await expect(page.locator('#name-error')).toBeHidden();
+      await waitForComplete(page);
+    }
+
+    // Check D2 -> one-line symmetry explanation for PRIYA
+    await page.fill('#name-input', 'PRIYA');
+    await page.click('#toggle-oneline');
+    await waitForComplete(page);
+    await expect(page.locator('#symmetry-note')).toBeVisible();
+    await expect(page.locator('#symmetry-note')).toContainText('Requested 4-fold (D₂)');
+    await expect(page.locator('#symmetry-note')).toContainText('achieved Asymmetric');
+    await expect(page.locator('#merge-bar')).toBeVisible();
+
+    await page.screenshot({ path: join(SHOT_DIR, 'desktop-1440-priya-oneline.png'), fullPage: true });
+
+    // Start "Watch loops merge" player and verify step status appears, then exit
+    await page.click('[data-speed="4"]');
+    await page.click('#merge-toggle-btn');
+    await expect(page.locator('#merge-status')).toBeVisible();
+    await expect(page.locator('#merge-status')).toContainText('Start: 12 loops');
+    await page.click('#merge-toggle-btn');
+    await expect(page.locator('#merge-status')).toBeHidden();
+
+    // Switch to 8-fold mandala (D4) and Peacock border for screenshot
+    await page.click('#toggle-oneline');
+    await page.click('[data-symmetry="d4"]');
+    await page.click('[data-border="peacock"]');
+    await waitForComplete(page);
+
+    // Animation controls: replay, pause, scrub, typing shortcuts guard
+    await page.click('#replay-btn');
+    await expect(page.locator('#play-pause-btn')).toHaveText('Pause');
+    await page.click('#play-pause-btn');
+    await expect(page.locator('#play-pause-btn')).toHaveText('Play');
+
+    await page.locator('#scrub-slider').fill('500');
+    await page.locator('#scrub-slider').dispatchEvent('input');
+    await expect(page.locator('#progress-label')).toHaveText('50%');
+
+    // Space and r inside inputs must NOT trigger playback shortcuts
+    await page.focus('#occasion-input');
+    await page.keyboard.type('For r space');
+    await expect(page.locator('#progress-label')).toHaveText('50%');
+    await expect(page.locator('#occasion-input')).toHaveValue('For r space');
+
+    // Open How it works drawer and test interactive mini sandbox
+    await page.click('#open-how-btn');
+    await expect(page.locator('[role="dialog"]')).toBeVisible();
+    await page.screenshot({ path: join(SHOT_DIR, 'desktop-how-it-works.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[role="dialog"]')).toBeHidden();
+
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
+  test('share links (v2, legacy v1, malformed, back/forward, clipboard failure) and SVG/PNG/Animated SVG/WebM exports', async ({ page }, testInfo) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    // Legacy v1 link (#n=Ada&sym=0&br=peacock)
+    await page.goto('/#n=Ada&sym=0&br=peacock');
+    await expect(page.locator('#name-input')).toHaveValue('Ada');
+    await expect(page.locator('[data-symmetry="none"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-border="peacock"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // Full v2 Kannada UI + mixed pair + 4:5 card + occasion line
+    const v2Hash =
+      '#n=' +
+      encodeURIComponent('தமிழ்') +
+      '&b=' +
+      encodeURIComponent('తెలుగు') +
+      '&pair=1&sm=d4&line=0&br=diya&th=turmeric-kumkum&ar=4:5&occ=' +
+      encodeURIComponent('ಶುಭಾಶಯಗಳು') +
+      '&lang=kn';
+    await page.goto('/' + v2Hash);
+    await expect(page.locator('#ui-app-title')).toHaveText('ಕೋಲಂ ರೈಟರ್');
+    await expect(page.locator('#pair-a-input')).toHaveValue('தமிழ்');
+    await expect(page.locator('#pair-b-input')).toHaveValue('తెలుగు');
+    await expect(page.locator('[data-aspect="4:5"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-border="diya"]')).toHaveAttribute('aria-pressed', 'true');
+    await waitForComplete(page);
+
+    // Back/forward navigation restores legacy v1 link
+    await page.goBack();
+    await expect(page.locator('#name-input')).toHaveValue('Ada');
+    await page.goForward();
+    await expect(page.locator('#pair-a-input')).toHaveValue('தமிழ்');
+
+    // Malformed hash falls back safely with zero crash
+    await page.goto('/#n=%E0%A4%A&br=bogus&th=nope&sp=999');
+    await expect(page.locator('[data-border="lotus"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-speed="4"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // Clipboard failure shows clear feedback
+    await page.goto('/#n=KAVYA&br=peacock&ar=4:5&occ=Happy+Diwali+2026');
+    await waitForComplete(page);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+      });
+    });
+    await page.click('#copy-link-btn');
+    await expect(page.locator('#share-toast')).toContainText('Copy failed');
+
+    // Static SVG export
+    const [svgDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-svg-btn'),
+    ]);
+    expect(svgDl.suggestedFilename()).toBe('kolam-writer-kavya-d2.svg');
+    const svgPath = await svgDl.path();
+    const svgText = readFileSync(svgPath!, 'utf8');
+    expect(svgText).toContain('<svg ');
+    expect(svgText).toContain('Happy Diwali 2026');
+    expect(svgText).not.toContain('Copy shareable link');
+    expect(svgText).not.toContain('How it works');
+    const xmlValid = await page.evaluate((xml) => {
+      const doc = new DOMParser().parseFromString(xml, 'image/svg+xml');
+      return !doc.querySelector('parsererror');
+    }, svgText);
+    expect(xmlValid).toBe(true);
+
+    // Animated SVG export
+    const [animDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-anim-svg-btn'),
+    ]);
+    expect(animDl.suggestedFilename()).toBe('kolam-writer-kavya-d2-animated.svg');
+    const animText = readFileSync((await animDl.path())!, 'utf8');
+    expect(animText).toContain('@keyframes kw-draw');
+
+    // PNG export (4:5 => 1440 x 1800)
+    const [pngDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-png-btn'),
+    ]);
+    expect(pngDl.suggestedFilename()).toBe('kolam-writer-kavya-d2.png');
+    const pngBuf = readFileSync((await pngDl.path())!);
+    expect(readPngDimensions(pngBuf)).toEqual({ width: 1440, height: 1800 });
+
+    // 16:9 wide card + long Indic caption screenshot & PNG check
+    await page.click('[data-aspect="16:9"]');
+    await page.click('[data-border="mango"]');
+    await page.fill('#occasion-input', 'ಶುಭಾಶಯಗಳು · Happy New Year 2027');
+    await waitForComplete(page);
+    await page.screenshot({ path: join(SHOT_DIR, 'desktop-16-9-mango.png') });
+
+    const [widePng] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-png-btn'),
+    ]);
+    expect(readPngDimensions(readFileSync((await widePng.path())!))).toEqual({
+      width: 1920,
+      height: 1080,
+    });
+
+    // WebM video export check: must either produce a valid EBML WebM (>1 KB) or fail gracefully (never download a broken stub)
+    if (testInfo.project.name === 'chrome' && (await page.locator('#download-webm-btn').isEnabled())) {
+      await page.click('[data-speed="4"]');
+      const outcome = await Promise.all([
+        page.click('#download-webm-btn'),
+        Promise.race([
+          page.waitForEvent('download', { timeout: 12_000 }).then((dl) => ({ kind: 'download' as const, dl })),
+          page.locator('#share-toast').filter({ hasText: /WebM/ }).waitFor({ timeout: 12_000 }).then(() => ({ kind: 'toast' as const })),
+        ]),
+      ]).then(([, res]) => res);
+
+      if (outcome.kind === 'download') {
+        expect(outcome.dl.suggestedFilename()).toBe('kolam-writer-kavya-d2-animated.webm');
+        const webmBuf = readFileSync((await outcome.dl.path())!);
+        expect(webmBuf.length).toBeGreaterThan(1024);
+        expect([webmBuf[0], webmBuf[1], webmBuf[2], webmBuf[3]]).toEqual([0x1a, 0x45, 0xdf, 0xa3]);
+      } else {
+        await expect(page.locator('#share-toast')).toContainText('Animated SVG');
+        await expect(page.locator('#download-webm-btn')).toBeEnabled();
+      }
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test('responsive matrix (320/375/768/1024/1440 portrait & landscape), 24px targets & axe WCAG 2.2 AA', async ({ page }, testInfo) => {
+    const viewports = [
+      { width: 320, height: 640 },
+      { width: 375, height: 812 },
+      { width: 812, height: 375 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 },
+    ];
+
+    await page.goto('/#n=KAVYA&br=lotus');
+    await waitForComplete(page);
+
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `horizontal overflow at ${vp.width}x${vp.height}`).toBeLessThanOrEqual(1);
+
+      if (testInfo.project.name === 'chrome' && vp.width === 375 && vp.height === 812) {
+        await page.screenshot({ path: join(SHOT_DIR, 'mobile-375-single.png'), fullPage: true });
+      }
+    }
+
+    // Check WCAG 2.2 AA 24x24px minimum target size for visible buttons & inputs at 375px
+    await page.setViewportSize({ width: 375, height: 812 });
+    const smallTargets = await page.evaluate(() => {
+      const bad: string[] = [];
+      const nodes = document.querySelectorAll('button, input[type="checkbox"], input[type="text"]');
+      for (const el of nodes) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        if (rect.width < 24 || rect.height < 24) {
+          bad.push(`${el.tagName}#${el.id || el.className}: ${rect.width.toFixed(1)}x${rect.height.toFixed(1)}`);
+        }
+      }
+      return bad;
+    });
+    expect(smallTargets, `targets smaller than 24px: ${smallTargets.join(', ')}`).toEqual([]);
+
+    // Run axe WCAG 2.2 AA audit across all 5 themes
+    await page.setViewportSize({ width: 1280, height: 900 });
+    for (const theme of ['rice-red', 'turmeric-kumkum', 'indigo-ivory', 'forest-sandal', 'slate-chalk']) {
+      await page.click(`[data-theme="${theme}"]`);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        results.violations,
+        `axe violations on theme ${theme}: ${JSON.stringify(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.length })), null, 2)}`,
+      ).toEqual([]);
+    }
+  });
+
+  test('service worker: fresh install, cache isolation, obsolete cleanup, offline start & SVG export, online recovery', async ({ browser, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'Run full SW lifecycle test on primary Chrome project');
+
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
+
+    // Seed sibling app cache + obsolete kolam-writer cache BEFORE visiting
+    await page.goto('/favicon.svg');
+    await page.evaluate(async () => {
+      const sibling = await caches.open('sibling-app-keep-v1');
+      await sibling.put('/sibling-app/data.json', new Response('{"ok":true}'));
+      const oldKw = await caches.open('kolam-writer-obsolete-0000');
+      await oldKw.put('/old.js', new Response('// old'));
+    });
+
+    // Fresh load registers & activates SW
+    await page.goto('/');
+    await page.waitForFunction(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      return Boolean(reg.active && navigator.serviceWorker.controller);
+    }, { timeout: 15_000 });
+
+    const cacheKeys = await page.evaluate(() => caches.keys());
+    expect(cacheKeys).toContain('sibling-app-keep-v1');
+    expect(cacheKeys).not.toContain('kolam-writer-obsolete-0000');
+    const activeKw = cacheKeys.find((k) => k.startsWith('kolam-writer-') && k !== 'kolam-writer-fonts-v1');
+    expect(activeKw).toBeTruthy();
+
+    const precachedEntries = await page.evaluate(async (name) => {
+      const cache = await caches.open(name!);
+      const reqs = await cache.keys();
+      return reqs.map((r) => new URL(r.url).pathname);
+    }, activeKw);
+    expect(precachedEntries).toContain('/index.html');
+    expect(precachedEntries.some((p) => p.startsWith('/assets/') && p.endsWith('.js'))).toBe(true);
+    expect(precachedEntries.some((p) => p.startsWith('/assets/') && p.endsWith('.css'))).toBe(true);
+    expect(precachedEntries).toContain('/manifest.webmanifest');
+    expect(precachedEntries).toContain('/icons/icon-192.png');
+    expect(precachedEntries).toContain('/icons/icon-512.png');
+    expect(precachedEntries).toContain('/icons/icon-maskable-512.png');
+
+    // Go OFFLINE immediately after first load (no second online reload!)
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#ui-app-title')).toHaveText('Kolam Writer');
+
+    // Generate pattern & export SVG completely offline
+    await page.fill('#name-input', 'ಕನ್ನಡ');
+    await expect(page.locator('#name-error')).toBeHidden();
+    await waitForComplete(page);
+    const [offSvg] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-svg-btn'),
+    ]);
+    expect(offSvg.suggestedFilename()).toBe('kolam-writer-ಕನ್ನಡ-d2.svg');
+
+    // Recover online cleanly
+    await context.setOffline(false);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#ui-app-title')).toHaveText('Kolam Writer');
+
+    await context.close();
+  });
+});
