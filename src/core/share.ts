@@ -57,15 +57,42 @@ function parseBool(value: string | null, fallback: boolean): boolean {
   return fallback;
 }
 
+export const MAX_OCCASION_GRAPHEMES = 48;
+export const MAX_HASH_NAME_GRAPHEMES = 128;
+
+const graphemeSegmenter: Intl.Segmenter | null =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
+/**
+ * Truncate text without ever splitting UTF-16 surrogate pairs or Indic combining marks.
+ */
+export function truncateGraphemes(text: string, maxGraphemes: number): string {
+  if (maxGraphemes <= 0 || text.length === 0) return '';
+  if (graphemeSegmenter) {
+    let count = 0;
+    let endIndex = 0;
+    for (const seg of graphemeSegmenter.segment(text)) {
+      if (count >= maxGraphemes) break;
+      endIndex = seg.index + seg.segment.length;
+      count++;
+    }
+    return count < maxGraphemes ? text : text.slice(0, endIndex);
+  }
+  const codePoints = Array.from(text);
+  return codePoints.length <= maxGraphemes ? text : codePoints.slice(0, maxGraphemes).join('');
+}
+
 /**
  * Serialize app state into a compact, UTF-8 safe URL hash fragment (without leading '#').
  * Backward-compatible with v1 share URLs (`n`, `b`, `pair`, `sym=0`, `line`, `br`, `th`, etc.).
  */
 export function encodeShareHash(state: ShareState): string {
   const params = new URLSearchParams();
-  const trimmedName = state.name.trim();
-  const trimmedPartner = state.partnerName.trim();
-  const trimmedOccasion = state.occasion.trim().slice(0, 48);
+  const trimmedName = truncateGraphemes(state.name.trim(), MAX_HASH_NAME_GRAPHEMES);
+  const trimmedPartner = truncateGraphemes(state.partnerName.trim(), MAX_HASH_NAME_GRAPHEMES);
+  const trimmedOccasion = truncateGraphemes(state.occasion.trim(), MAX_OCCASION_GRAPHEMES);
 
   if (trimmedName.length > 0) params.set('n', trimmedName);
   if (state.combineMode) {
@@ -127,8 +154,8 @@ export function decodeShareHash(rawHash: string): ShareState {
   const combineMode = parseBool(params.get('pair'), DEFAULT_SHARE_STATE.combineMode) || params.has('b');
 
   return {
-    name: params.get('n') ?? '',
-    partnerName: params.get('b') ?? '',
+    name: truncateGraphemes(params.get('n') ?? '', MAX_HASH_NAME_GRAPHEMES),
+    partnerName: truncateGraphemes(params.get('b') ?? '', MAX_HASH_NAME_GRAPHEMES),
     combineMode,
     symmetric: symmetryMode !== 'none',
     symmetryMode,
@@ -136,7 +163,7 @@ export function decodeShareHash(rawHash: string): ShareState {
     border: borderRaw && VALID_BORDERS.has(borderRaw) ? borderRaw : DEFAULT_SHARE_STATE.border,
     theme: themeRaw && VALID_THEMES.has(themeRaw) ? themeRaw : DEFAULT_SHARE_STATE.theme,
     aspect: aspectRaw && VALID_ASPECTS.has(aspectRaw) ? aspectRaw : DEFAULT_SHARE_STATE.aspect,
-    occasion: (params.get('occ') ?? '').slice(0, 48),
+    occasion: truncateGraphemes(params.get('occ') ?? '', MAX_OCCASION_GRAPHEMES),
     lang: langRaw === 'kn' ? 'kn' : 'en',
     colorLoops: parseBool(params.get('cl'), DEFAULT_SHARE_STATE.colorLoops),
     showDots: parseBool(params.get('dots'), DEFAULT_SHARE_STATE.showDots),

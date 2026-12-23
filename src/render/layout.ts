@@ -1,4 +1,5 @@
 import { clamp } from '../core/math';
+import { MAX_OCCASION_GRAPHEMES, truncateGraphemes } from '../core/share';
 import type { AspectPreset, BorderStyle, KolamPattern } from '../core/types';
 
 export interface RenderRect {
@@ -59,7 +60,7 @@ export function computeLayout(
   const width = dims.logicalWidth;
   const height = dims.logicalHeight;
   const minDim = Math.min(width, height);
-  const occasionText = occasion.trim().slice(0, 48);
+  const occasionText = truncateGraphemes(occasion.trim(), MAX_OCCASION_GRAPHEMES);
   const hasOccasion = showCaption && occasionText.length > 0;
 
   const hasBorder = border !== 'none';

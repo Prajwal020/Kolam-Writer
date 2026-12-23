@@ -34,7 +34,14 @@ export {
   decodeNamePair,
 } from './combine';
 export type { PairEncodingResult } from './combine';
-export { DEFAULT_SHARE_STATE, encodeShareHash, decodeShareHash } from './share';
+export {
+  DEFAULT_SHARE_STATE,
+  MAX_OCCASION_GRAPHEMES,
+  MAX_HASH_NAME_GRAPHEMES,
+  truncateGraphemes,
+  encodeShareHash,
+  decodeShareHash,
+} from './share';
 export type { ShareState } from './share';
 export {
   createEmptyGrid,
