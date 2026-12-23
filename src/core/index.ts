@@ -72,6 +72,25 @@ export { traceMirrorLoops, makeOneLine, buildOneLineTimeline } from './mirrorCur
 export { buildPatternGeometry, sampleCubicBezier } from './geometry';
 export type { GeometryOptions } from './geometry';
 export { generateKolam, generateCombinedKolam } from './generate';
+export {
+  decodeKolamGrid,
+  reconstructBaseGridFromFlips,
+} from './decoding/decoder';
+export type { DecodeStep, DecodeGridResult } from './decoding/decoder';
+export {
+  SPEC_SCHEMA_VERSION,
+  MAX_SPEC_JSON_BYTES,
+  MAX_SPEC_GRID_DIM,
+  buildPatternSpec,
+  parsePatternSpec,
+  embedSpecInSvg,
+  extractSpecFromSvg,
+} from './spec/patternSpec';
+export type { PatternSpec } from './spec/patternSpec';
+export { analyzePattern, formatSymmetryLabel } from './analysis/metrics';
+export type { CharacterTraceEntry, PatternMetricsReport } from './analysis/metrics';
+export { MATH_CHALLENGES, evaluateChallenge } from './challenges/challenges';
+export type { ChallengeOptimality, MathChallenge, ChallengeCheckResult } from './challenges/challenges';
 export type {
   Bit,
   Script,
