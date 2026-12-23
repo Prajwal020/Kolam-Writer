@@ -1,4 +1,6 @@
 import {
+  analyzePattern,
+  buildPatternSpec,
   clamp,
   decodeShareHash,
   encodeShareHash,
@@ -30,11 +32,15 @@ import {
   downloadSvg,
   downloadWebm,
   getMaterial,
+  makeExportFilename,
+  triggerDownload,
   type ResolutionPreset,
 } from '../render';
 import { saveCreation } from '../collection/storage';
 import type { CollectionViewHandle } from '../collection/view';
+import type { DecodeViewHandle } from '../decode/view';
 import type { PresentationHandle } from '../presentation/presenter';
+import type { StudioHandle } from '../studio/editor';
 import type { HowItWorksHandle } from '../ui/howItWorks';
 import { getUiStrings } from '../ui/i18n';
 import type { Animator } from './animator';
@@ -48,6 +54,8 @@ import {
 } from './state';
 import { PAIR_SAMPLES, SINGLE_SAMPLES, type AppRefs } from './template';
 
+export type ActiveView = 'create' | 'studio' | 'decode' | 'learn' | 'collection';
+
 export interface ControlsDeps {
   readonly state: AppState;
   readonly refs: AppRefs;
@@ -56,6 +64,9 @@ export interface ControlsDeps {
   readonly drawer: HowItWorksHandle;
   readonly sound: SoundController;
   readonly presenter: PresentationHandle;
+  readonly studio: StudioHandle;
+  readonly decoder: DecodeViewHandle;
+  readonly learnEl: HTMLElement;
   readonly collection: CollectionViewHandle;
   readonly canRecordWebm: boolean;
 }
@@ -65,28 +76,110 @@ export function bindAppControls(deps: ControlsDeps): {
   readonly regenerate: (shouldAnimate: boolean) => void;
   readonly showToast: (msg: string, durationMs?: number) => void;
   readonly openFromShare: (next: ShareState, openPresent: boolean) => void;
+  readonly setActiveView: (view: ActiveView) => void;
 } {
-  const { state, refs, canvasView, animator, drawer, sound, presenter, collection, canRecordWebm } = deps;
+  const {
+    state,
+    refs,
+    canvasView,
+    animator,
+    drawer,
+    sound,
+    presenter,
+    studio,
+    decoder,
+    learnEl,
+    collection,
+    canRecordWebm,
+  } = deps;
   const scheduleHashSync = createHashSyncer();
   let toastTimer: number | null = null;
-  let activeView: 'create' | 'collection' = 'create';
+  let activeView: ActiveView = 'create';
+  let activeTraceIdx: number | null = null;
 
-  function setActiveView(view: 'create' | 'collection'): void {
+  function setActiveView(view: ActiveView): void {
     activeView = view;
-    const isCreate = view === 'create';
-    refs.workspaceMain.hidden = !isCreate;
-    collection.element.hidden = isCreate;
-    refs.navCreateBtn.classList.toggle('is-active', isCreate);
-    refs.navCollectionBtn.classList.toggle('is-active', !isCreate);
-    if (isCreate) {
-      refs.navCreateBtn.setAttribute('aria-current', 'page');
-      refs.navCollectionBtn.removeAttribute('aria-current');
+    const map: Record<ActiveView, [HTMLElement, HTMLButtonElement]> = {
+      create: [refs.workspaceMain, refs.navCreateBtn],
+      studio: [studio.element, refs.navStudioBtn],
+      decode: [decoder.element, refs.navDecodeBtn],
+      learn: [learnEl, refs.navLearnBtn],
+      collection: [collection.element, refs.navCollectionBtn],
+    };
+    (Object.keys(map) as ActiveView[]).forEach((key) => {
+      const [panel, btn] = map[key];
+      const on = key === view;
+      panel.hidden = !on;
+      btn.classList.toggle('is-active', on);
+      if (on) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    if (view === 'create') {
       canvasView.renderFrame();
-    } else {
-      refs.navCollectionBtn.setAttribute('aria-current', 'page');
-      refs.navCreateBtn.removeAttribute('aria-current');
+    } else if (view === 'collection') {
       collection.refresh();
     }
+  }
+
+  function renderAnalysisDashboard(): void {
+    refs.analysisGrid.innerHTML = '';
+    refs.analysisTraces.innerHTML = '';
+    activeTraceIdx = null;
+    state.highlightedPositions = null;
+
+    const pattern = state.currentPattern;
+    if (!pattern) return;
+    const report = analyzePattern(pattern);
+    const items: [string, string][] = [
+      ['Grid', `${report.rows}×${report.cols} (${report.dotCount} dots)`],
+      ['Internal sites', `${report.availableSites}`],
+      ['Active mirrors', `${report.activeMirrors} (${report.mirrorDensityPct}%)`],
+      ['Orbits', `${report.independentOrbits}`],
+      ['Header bits', `${report.headerLength}`],
+      ['Payload bits', `${report.payloadLength}`],
+      ['Capacity', `${report.capacity} (${report.utilizationPct}% used)`],
+      ['Loops', `${report.baseLoopCount} → ${report.loopCount}`],
+      ['Loop lengths', report.loopLengths.slice(0, 8).join(', ') + (report.loopLengths.length > 8 ? '…' : '')],
+      ['Curve length', `${report.totalCurveLength} u`],
+      ['Requested', report.requestedSymmetry],
+      ['Achieved', report.achievedSymmetry],
+      ['Bridge flips', `${report.flipCount}`],
+    ];
+    for (const [k, v] of items) {
+      const cell = document.createElement('div');
+      cell.className = 'analysis-cell';
+      const lbl = document.createElement('span');
+      lbl.textContent = k;
+      const val = document.createElement('strong');
+      val.textContent = v;
+      cell.append(lbl, val);
+      refs.analysisGrid.append(cell);
+    }
+    report.charTraces.forEach((tr, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip-btn';
+      btn.title = `${tr.label} (${tr.codePointHex}) → ${tr.offsetValue} → ${tr.bits} → orbits [${tr.orbitIds.join(',')}]`;
+      btn.textContent = `${tr.label}: ${tr.bits}`;
+      btn.addEventListener('click', () => {
+        if (activeTraceIdx === idx) {
+          activeTraceIdx = null;
+          state.highlightedPositions = null;
+        } else {
+          activeTraceIdx = idx;
+          state.highlightedPositions = tr.positions;
+          if (!state.share.showMirrors) {
+            state.share = { ...state.share, showMirrors: true };
+            refs.toggleMirrors.checked = true;
+          }
+        }
+        refs.analysisTraces.querySelectorAll('button').forEach((b, j) => {
+          b.classList.toggle('is-active', j === activeTraceIdx);
+        });
+        canvasView.renderFrame();
+      });
+      refs.analysisTraces.append(btn);
+    });
   }
 
   function updateMaterialNote(): void {
@@ -346,9 +439,11 @@ export function bindAppControls(deps: ControlsDeps): {
     refs.downloadTransparentBtn.disabled = !hasPattern;
     refs.downloadPdfBtn.disabled = !hasPattern;
     refs.saveCollectionBtn.disabled = !hasPattern;
+    refs.downloadSpecJsonBtn.disabled = !hasPattern;
     refs.copyPresentLinkBtn.disabled = !hasPattern;
     refs.presentBtn.disabled = !hasPattern;
     refs.downloadWebmBtn.disabled = !hasPattern || !canRecordWebm;
+    renderAnalysisDashboard();
     if (!canRecordWebm) {
       refs.downloadWebmBtn.title = 'WebM recording requires MediaRecorder & canvas.captureStream support.';
     }
@@ -495,6 +590,9 @@ export function bindAppControls(deps: ControlsDeps): {
 
   // Wire event listeners
   refs.navCreateBtn.addEventListener('click', () => setActiveView('create'));
+  refs.navStudioBtn.addEventListener('click', () => setActiveView('studio'));
+  refs.navDecodeBtn.addEventListener('click', () => setActiveView('decode'));
+  refs.navLearnBtn.addEventListener('click', () => setActiveView('learn'));
   refs.navCollectionBtn.addEventListener('click', () => setActiveView('collection'));
 
   refs.presentBtn.addEventListener('click', () => {
@@ -865,14 +963,26 @@ export function bindAppControls(deps: ControlsDeps): {
     resolution: (refs.exportResSelect.value as ResolutionPreset) || 'standard',
   });
 
+  refs.downloadSpecJsonBtn.addEventListener('click', () => {
+    if (!state.currentPattern) return;
+    const spec = buildPatternSpec(state.currentPattern, state.share);
+    triggerDownload(
+      new Blob([JSON.stringify(spec, null, 2)], { type: 'application/json;charset=utf-8' }),
+      makeExportFilename(state.currentPattern, 'json', 'spec'),
+    );
+    showToast('Portable spec JSON exported.');
+  });
+
   refs.downloadSvgBtn.addEventListener('click', () => {
     if (!state.currentPattern) return;
-    downloadSvg(
-      state.currentPattern,
-      canvasView.getRenderSettings({ highlightedLoopId: null }),
-      getExportOpts(),
-    );
-    showToast('SVG downloaded.');
+    const opts = getExportOpts();
+    downloadSvg(state.currentPattern, canvasView.getRenderSettings({ highlightedLoopId: null, highlightedPositions: null }), {
+      ...opts,
+      ...(refs.toggleEmbedSpec.checked
+        ? { embedSpec: buildPatternSpec(state.currentPattern, state.share) }
+        : {}),
+    });
+    showToast(refs.toggleEmbedSpec.checked ? 'SVG with portable spec downloaded.' : 'SVG downloaded.');
   });
 
   refs.downloadAnimSvgBtn.addEventListener('click', () => {
@@ -999,5 +1109,5 @@ export function bindAppControls(deps: ControlsDeps): {
     openFromShare(next, Boolean(next.presentMode));
   });
 
-  return { syncControls, regenerate, showToast, openFromShare };
+  return { syncControls, regenerate, showToast, openFromShare, setActiveView };
 }

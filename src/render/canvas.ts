@@ -5,6 +5,7 @@ import type {
   CaptionPosition,
   KolamPattern,
   MaterialId,
+  MirrorPosition,
   QualityPreset,
   SurfaceId,
   ThemeId,
@@ -32,6 +33,8 @@ export interface RenderSettings {
   readonly highlightedLoopId?: number | null;
   /** Optional pulse phase [0, 1] highlighting freshly flipped one-line bridge sites. */
   readonly mergeHighlightPulse?: number | null;
+  /** Optional mirror sites illuminated by the Math Analysis bit-to-mirror trace. */
+  readonly highlightedPositions?: readonly MirrorPosition[] | null;
   // V3.0 optional rendering properties
   readonly material?: MaterialId;
   readonly surface?: SurfaceId;
@@ -307,6 +310,25 @@ export function drawKolamToCanvas(
   if (highlighted !== null) {
     const match = sliced.loops.find((l) => l.loopId === highlighted);
     if (match) renderLoop(match, true, false);
+  }
+
+  // Optional highlighted mirror orbits from Math Analysis dashboard
+  if (settings.highlightedPositions && settings.highlightedPositions.length > 0) {
+    ctx.save();
+    for (const pos of settings.highlightedPositions) {
+      const mx = pos.orientation === 'vertical' ? 2 * pos.col + 2 : 2 * pos.col + 1;
+      const my = pos.orientation === 'vertical' ? 2 * pos.row + 1 : 2 * pos.row + 2;
+      const cx = ox + mx * s;
+      const cy = oy + my * s;
+      ctx.fillStyle = 'rgba(126, 240, 214, 0.34)';
+      ctx.strokeStyle = '#7ef0d6';
+      ctx.lineWidth = Math.max(2, layout.mirrorWidth * 1.1);
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(8, s * 0.58), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Animated tracing nib leading the active stroke

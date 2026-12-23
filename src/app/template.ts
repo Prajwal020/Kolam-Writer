@@ -59,10 +59,21 @@ const THEME_SHORT_NAMES: Record<ThemeId, string> = {
 
 export interface AppRefs {
   readonly workspaceMain: HTMLElement;
+  readonly studioMount: HTMLDivElement;
+  readonly decodeMount: HTMLDivElement;
+  readonly learnMount: HTMLDivElement;
   readonly collectionMount: HTMLDivElement;
   readonly navCreateBtn: HTMLButtonElement;
+  readonly navStudioBtn: HTMLButtonElement;
+  readonly navDecodeBtn: HTMLButtonElement;
+  readonly navLearnBtn: HTMLButtonElement;
   readonly navCollectionBtn: HTMLButtonElement;
   readonly presentBtn: HTMLButtonElement;
+  readonly analysisDetails: HTMLDetailsElement;
+  readonly analysisGrid: HTMLDivElement;
+  readonly analysisTraces: HTMLDivElement;
+  readonly toggleEmbedSpec: HTMLInputElement;
+  readonly downloadSpecJsonBtn: HTMLButtonElement;
   readonly canvasFrame: HTMLDivElement;
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
@@ -147,6 +158,9 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
         </div>
         <nav class="primary-nav" aria-label="Studio sections">
           <button type="button" id="nav-create" class="nav-pill is-active" aria-current="page">Create</button>
+          <button type="button" id="nav-studio" class="nav-pill">Studio</button>
+          <button type="button" id="nav-decode" class="nav-pill">Decode</button>
+          <button type="button" id="nav-learn" class="nav-pill">Learn</button>
           <button type="button" id="nav-collection" class="nav-pill">Collection</button>
         </nav>
         <div class="header-actions">
@@ -199,6 +213,12 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
           <div id="metrics-strip" class="metrics-strip" aria-live="polite"></div>
           <p id="symmetry-note" class="symmetry-note" aria-live="polite" hidden></p>
           <p id="ui-hover-hint" class="input-helper" style="text-align:center;margin:0;"></p>
+          <details id="analysis-details" class="analysis-drawer">
+            <summary class="section-summary">Mathematical Analysis &amp; Bit Trace</summary>
+            <div id="analysis-grid" class="analysis-grid"></div>
+            <p class="input-helper" style="margin:6px 0 4px;">Select any character below to highlight its mirror orbits on the canvas:</p>
+            <div id="analysis-traces" class="chip-row"></div>
+          </details>
         </section>
 
         <aside class="controls-panel" aria-label="Pattern controls">
@@ -459,8 +479,17 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
               </label>
             </div>
 
+            <label class="toggle-item" for="toggle-embed-spec">
+              <span class="toggle-copy">
+                <span class="toggle-title">Embed portable spec in SVG</span>
+                <span class="toggle-desc">Adds plaintext <code>&lt;metadata id="kw-spec"&gt;</code> for reliable decoding</span>
+              </span>
+              <input id="toggle-embed-spec" class="toggle-input" type="checkbox" />
+            </label>
+
             <div class="export-actions">
               <button type="button" id="save-collection-btn" class="btn btn-secondary btn-full" disabled>Save to collection</button>
+              <button type="button" id="download-spec-json-btn" class="btn btn-secondary btn-full" disabled>Export Spec JSON (kw-spec-v1)</button>
               <button type="button" id="copy-link-btn" class="btn btn-primary"></button>
               <button type="button" id="copy-present-link-btn" class="btn btn-secondary" disabled>Presentation link</button>
               <button type="button" id="download-svg-btn" class="btn btn-secondary" disabled></button>
@@ -476,6 +505,9 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
         </aside>
       </main>
 
+      <div id="studio-mount"></div>
+      <div id="decode-mount"></div>
+      <div id="learn-mount"></div>
       <div id="collection-mount"></div>
 
       <footer class="site-footer">
@@ -493,10 +525,21 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
 
   return {
     workspaceMain: document.getElementById('workspace-main') as HTMLElement,
+    studioMount: document.getElementById('studio-mount') as HTMLDivElement,
+    decodeMount: document.getElementById('decode-mount') as HTMLDivElement,
+    learnMount: document.getElementById('learn-mount') as HTMLDivElement,
     collectionMount: document.getElementById('collection-mount') as HTMLDivElement,
     navCreateBtn: document.getElementById('nav-create') as HTMLButtonElement,
+    navStudioBtn: document.getElementById('nav-studio') as HTMLButtonElement,
+    navDecodeBtn: document.getElementById('nav-decode') as HTMLButtonElement,
+    navLearnBtn: document.getElementById('nav-learn') as HTMLButtonElement,
     navCollectionBtn: document.getElementById('nav-collection') as HTMLButtonElement,
     presentBtn: document.getElementById('present-btn') as HTMLButtonElement,
+    analysisDetails: document.getElementById('analysis-details') as HTMLDetailsElement,
+    analysisGrid: document.getElementById('analysis-grid') as HTMLDivElement,
+    analysisTraces: document.getElementById('analysis-traces') as HTMLDivElement,
+    toggleEmbedSpec: document.getElementById('toggle-embed-spec') as HTMLInputElement,
+    downloadSpecJsonBtn: document.getElementById('download-spec-json-btn') as HTMLButtonElement,
     canvasFrame: document.getElementById('canvas-frame') as HTMLDivElement,
     canvas,
     ctx,

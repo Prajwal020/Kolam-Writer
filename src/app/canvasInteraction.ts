@@ -59,6 +59,7 @@ export function createCanvasView(refs: AppRefs, state: AppState): CanvasView {
       showMirrors: state.share.showMirrors,
       showCaption: state.share.showCaption,
       highlightedLoopId: getActiveLoopHighlight(state),
+      highlightedPositions: state.highlightedPositions,
       material: v3.material,
       surface: v3.surface,
       particleDensity: v3.particleDensity,

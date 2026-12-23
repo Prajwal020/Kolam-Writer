@@ -1,3 +1,4 @@
+import { embedSpecInSvg, type PatternSpec } from '../core/spec/patternSpec';
 import type { ExportScope, KolamPattern } from '../core/types';
 import { drawKolamToCanvas, type RenderSettings } from './canvas';
 import { resolveAspectDimensions } from './layout';
@@ -20,6 +21,7 @@ let activeWebmExport = false;
 export interface ExportOptions {
   readonly scope?: ExportScope;
   readonly resolution?: ResolutionPreset;
+  readonly embedSpec?: PatternSpec;
 }
 
 export function applyExportScope(settings: RenderSettings, scope: ExportScope = 'full'): RenderSettings {
@@ -114,7 +116,10 @@ export function downloadSvg(
 ): void {
   const scoped = applyExportScope(settings, options.scope ?? 'full');
   const suffix = options.scope && options.scope !== 'full' ? options.scope : undefined;
-  const svg = renderPatternSvg(pattern, scoped);
+  let svg = renderPatternSvg(pattern, scoped);
+  if (options.embedSpec) {
+    svg = embedSpecInSvg(svg, options.embedSpec);
+  }
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   triggerDownload(blob, makeExportFilename(pattern, 'svg', suffix));
 }

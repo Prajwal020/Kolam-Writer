@@ -2,6 +2,7 @@ import {
   decodeShareHash,
   encodeShareHash,
   type KolamPattern,
+  type MirrorPosition,
   type OneLineStepSnapshot,
   type ShareState,
   type ThemeId,
@@ -22,6 +23,7 @@ export interface AppState {
   emptyPulse: number;
   hoveredLoopId: number | null;
   lockedLoopId: number | null;
+  highlightedPositions: readonly MirrorPosition[] | null;
   mergeMode: boolean;
   mergeTimeline: OneLineStepSnapshot[];
   mergeStepIdx: number;
@@ -38,6 +40,7 @@ export function createAppState(rawHash: string): AppState {
     emptyPulse: 0,
     hoveredLoopId: null,
     lockedLoopId: null,
+    highlightedPositions: null,
     mergeMode: false,
     mergeTimeline: [],
     mergeStepIdx: 0,
