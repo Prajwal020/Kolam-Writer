@@ -1,0 +1,613 @@
+import {
+  decodeShareHash,
+  encodeShareHash,
+  generateCombinedKolam,
+  generateKolam,
+  stripZeroWidthJoiners,
+  type AspectPreset,
+  type BorderStyle,
+  type SymmetryMode,
+  type ThemeId,
+  type UiLang,
+} from '../core';
+import { downloadAnimatedSvg, downloadPng, downloadSvg, downloadWebm } from '../render';
+import type { HowItWorksHandle } from '../ui/howItWorks';
+import { getUiStrings } from '../ui/i18n';
+import type { Animator } from './animator';
+import type { CanvasView } from './canvasInteraction';
+import {
+  applyThemeToRoot,
+  createHashSyncer,
+  prefersReducedMotion,
+  type AppState,
+} from './state';
+import { PAIR_SAMPLES, SINGLE_SAMPLES, type AppRefs } from './template';
+
+export interface ControlsDeps {
+  readonly state: AppState;
+  readonly refs: AppRefs;
+  readonly canvasView: CanvasView;
+  readonly animator: Animator;
+  readonly drawer: HowItWorksHandle;
+  readonly canRecordWebm: boolean;
+}
+
+export function bindAppControls(deps: ControlsDeps): {
+  readonly syncControls: () => void;
+  readonly regenerate: (shouldAnimate: boolean) => void;
+} {
+  const { state, refs, canvasView, animator, drawer, canRecordWebm } = deps;
+  const scheduleHashSync = createHashSyncer();
+  let toastTimer: number | null = null;
+
+  function setText(id: string, text: string): void {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function showToast(msg: string): void {
+    refs.shareToast.textContent = msg;
+    if (toastTimer !== null) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      refs.shareToast.textContent = '';
+      toastTimer = null;
+    }, 2800);
+  }
+
+  function applyLanguage(lang: UiLang): void {
+    const t = getUiStrings(lang);
+    document.documentElement.lang = lang;
+    setText('ui-app-title', t.appTitle);
+    setText('ui-app-subtitle', t.appSubtitle);
+    refs.openHowBtn.textContent = t.howItWorks;
+    setText('ui-empty-title', t.emptyTitle);
+    setText('ui-empty-text', t.emptyText);
+    refs.replayBtn.textContent = t.replay;
+    refs.replayBtn.setAttribute('aria-label', t.replay);
+    refs.tabSingle.textContent = t.singleTab;
+    refs.tabPair.textContent = t.pairTab;
+    setText('ui-single-label', t.singleLabel);
+    refs.nameInput.placeholder = t.singlePlaceholder;
+    setText('ui-first-label', t.firstNameLabel);
+    setText('ui-second-label', t.secondNameLabel);
+    setText('ui-pair-helper', t.pairHelper);
+    setText('name-helper', t.inputHelper);
+    refs.stripJoinersBtn.textContent = t.stripJoiners;
+    setText('ui-section-pattern', t.sectionPattern);
+    setText('ui-sym-label', t.symmetryLabel);
+    setText('ui-oneline-title', t.oneLineTitle);
+    setText('ui-oneline-desc', t.oneLineDesc);
+    setText('ui-colorloops-title', t.colorLoopsTitle);
+    setText('ui-colorloops-desc', t.colorLoopsDesc);
+    setText('ui-dots-title', t.showDotsTitle);
+    setText('ui-dots-desc', t.showDotsDesc);
+    setText('ui-mirrors-title', t.showMirrorsTitle);
+    setText('ui-mirrors-desc', t.showMirrorsDesc);
+    setText('ui-section-border', t.sectionBorder);
+    setText('ui-section-theme', t.sectionTheme);
+    setText('ui-section-framing', t.sectionFraming);
+    setText('ui-occasion-label', t.occasionLabel);
+    refs.occasionInput.placeholder = t.occasionPlaceholder;
+    setText('ui-section-share', t.sectionShare);
+    setText('ui-caption-title', t.captionTitle);
+    setText('ui-caption-desc', t.captionDesc);
+    refs.copyLinkBtn.textContent = t.copyLink;
+    refs.downloadSvgBtn.textContent = t.downloadSvg;
+    refs.downloadAnimSvgBtn.textContent = t.downloadAnimSvg;
+    refs.downloadPngBtn.textContent = t.downloadPng;
+    refs.downloadWebmBtn.textContent = t.downloadWebm;
+    setText('ui-footer-note', t.footerNote);
+    setText('ui-hover-hint', t.hoverTipHint);
+    refs.mergeToggleBtn.textContent = state.mergeMode ? t.stopMerge : t.watchMerge;
+
+    for (const b of refs.symButtons) {
+      b.textContent = t.symmetryOptions[b.dataset.symmetry as SymmetryMode];
+    }
+    for (const b of refs.borderButtons) {
+      b.textContent = t.borders[b.dataset.border as BorderStyle];
+    }
+    for (const b of refs.aspectButtons) {
+      b.textContent = t.aspectOptions[b.dataset.aspect as AspectPreset];
+    }
+    for (const b of refs.langButtons) {
+      const active = b.dataset.lang === lang;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function renderSampleChips(): void {
+    refs.sampleChips.innerHTML = '';
+    if (state.share.combineMode) {
+      for (const [a, b] of PAIR_SAMPLES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip-btn';
+        btn.textContent = `${a} + ${b}`;
+        btn.addEventListener('click', () => {
+          state.share = { ...state.share, name: a, partnerName: b, combineMode: true };
+          refs.pairAInput.value = a;
+          refs.pairBInput.value = b;
+          regenerate(true);
+        });
+        refs.sampleChips.append(btn);
+      }
+    } else {
+      for (const sample of SINGLE_SAMPLES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip-btn';
+        btn.textContent = sample;
+        btn.addEventListener('click', () => {
+          state.share = { ...state.share, name: sample };
+          refs.nameInput.value = sample;
+          regenerate(true);
+        });
+        refs.sampleChips.append(btn);
+      }
+    }
+  }
+
+  function syncControls(): void {
+    applyThemeToRoot(state.share.theme);
+    applyLanguage(state.share.lang);
+
+    refs.tabSingle.classList.toggle('is-active', !state.share.combineMode);
+    refs.tabSingle.setAttribute('aria-selected', String(!state.share.combineMode));
+    refs.tabPair.classList.toggle('is-active', state.share.combineMode);
+    refs.tabPair.setAttribute('aria-selected', String(state.share.combineMode));
+    refs.singleInputs.hidden = state.share.combineMode;
+    refs.pairInputs.hidden = !state.share.combineMode;
+
+    refs.nameInput.value = state.share.name;
+    refs.pairAInput.value = state.share.name;
+    refs.pairBInput.value = state.share.partnerName;
+    refs.occasionInput.value = state.share.occasion;
+
+    refs.toggleOneLine.checked = state.share.oneLine;
+    refs.toggleColorLoops.checked = state.share.colorLoops;
+    refs.toggleDots.checked = state.share.showDots;
+    refs.toggleMirrors.checked = state.share.showMirrors;
+    refs.toggleCaption.checked = state.share.showCaption;
+
+    for (const btn of refs.speedButtons) {
+      const active = Number(btn.dataset.speed) === state.share.speed;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.symButtons) {
+      const active = btn.dataset.symmetry === state.share.symmetryMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.borderButtons) {
+      const active = btn.dataset.border === state.share.border;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.aspectButtons) {
+      const active = btn.dataset.aspect === state.share.aspect;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.themeButtons) {
+      const active = btn.dataset.theme === state.share.theme;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
+    renderSampleChips();
+    canvasView.syncAspectClass();
+  }
+
+  function updateMetricsAndErrors(): void {
+    if (state.currentError) {
+      refs.errorBox.hidden = false;
+      refs.errorText.textContent = state.currentError.message;
+      refs.stripJoinersBtn.hidden = !state.currentError.hasJoiner;
+      refs.nameInput.classList.add('is-invalid');
+      refs.pairAInput.classList.add('is-invalid');
+      refs.pairBInput.classList.add('is-invalid');
+    } else {
+      refs.errorBox.hidden = true;
+      refs.errorText.textContent = '';
+      refs.stripJoinersBtn.hidden = true;
+      refs.nameInput.classList.remove('is-invalid');
+      refs.pairAInput.classList.remove('is-invalid');
+      refs.pairBInput.classList.remove('is-invalid');
+    }
+
+    const pattern = state.currentPattern;
+    const hasPattern = pattern !== null;
+    refs.emptyOverlay.hidden = hasPattern;
+    refs.playPauseBtn.disabled = !hasPattern;
+    refs.replayBtn.disabled = !hasPattern;
+    refs.scrubSlider.disabled = !hasPattern;
+    refs.downloadSvgBtn.disabled = !hasPattern;
+    refs.downloadAnimSvgBtn.disabled = !hasPattern;
+    refs.downloadPngBtn.disabled = !hasPattern;
+    refs.downloadWebmBtn.disabled = !hasPattern || !canRecordWebm;
+    if (!canRecordWebm) {
+      refs.downloadWebmBtn.title = 'WebM recording requires MediaRecorder & canvas.captureStream support.';
+    }
+
+    refs.mergeBar.hidden = !(pattern && pattern.oneLine && pattern.flips.length > 0);
+    refs.metricsStrip.innerHTML = '';
+    if (!pattern) return;
+
+    const makeChip = (label: string, value: string, highlight = false) => {
+      const span = document.createElement('span');
+      span.className = highlight ? 'metric-chip is-highlight' : 'metric-chip';
+      if (label) {
+        span.innerHTML = `${label}: <strong>${value}</strong>`;
+      } else {
+        span.textContent = value;
+      }
+      return span;
+    };
+
+    refs.metricsStrip.append(makeChip('Grid', `${pattern.rows}×${pattern.cols}`));
+    refs.metricsStrip.append(makeChip('Bits', `${pattern.bits.length}/${pattern.capacity}`));
+    if (pattern.oneLine && pattern.flips.length > 0) {
+      refs.metricsStrip.append(makeChip('Loops', `${pattern.baseLoopCount} → 1 (${pattern.flips.length} flips)`));
+    } else {
+      refs.metricsStrip.append(makeChip('Loops', `${pattern.loopCount}`));
+    }
+    const symText = pattern.symmetryFlags.eightFold
+      ? '8-fold (D₄)'
+      : pattern.symmetryFlags.rotational90
+        ? 'Spin (C₄)'
+        : pattern.isFourFoldSymmetric
+          ? '4-fold (D₂)'
+          : pattern.symmetryFlags.horizontal ||
+              pattern.symmetryFlags.vertical ||
+              pattern.symmetryFlags.rotational180
+            ? '2-fold'
+            : 'Asymmetric';
+    refs.metricsStrip.append(makeChip('Symmetry', symText));
+    if (pattern.isCombined) {
+      refs.metricsStrip.append(makeChip('', 'A + B = B + A', true));
+    }
+  }
+
+  function regenerate(shouldAnimate: boolean): void {
+    state.hoveredLoopId = null;
+    state.lockedLoopId = null;
+    state.mergeMode = false;
+    state.mergeTimeline = [];
+
+    const { name: rawA, partnerName: rawB, combineMode, symmetryMode, oneLine } = state.share;
+    const isEmpty = combineMode
+      ? rawA.trim().length === 0 && rawB.trim().length === 0
+      : rawA.trim().length === 0;
+
+    if (isEmpty) {
+      state.currentPattern = null;
+      state.currentError = null;
+      state.progress = 0;
+      state.isPlaying = false;
+      updateMetricsAndErrors();
+      canvasView.renderFrame();
+      if (!prefersReducedMotion()) animator.start(false);
+      scheduleHashSync(state.share);
+      return;
+    }
+
+    const result = combineMode
+      ? generateCombinedKolam(rawA, rawB, { symmetryMode, oneLine })
+      : generateKolam(rawA, { symmetryMode, oneLine });
+
+    if (!result.ok) {
+      state.currentPattern = null;
+      if (combineMode && result.code === 'EMPTY') {
+        state.currentError = {
+          message: 'Enter both names to weave a combined kolam.',
+          hasJoiner: false,
+        };
+      } else {
+        const hasJoiner = result.invalidChars?.some((c) => c === '\u200c' || c === '\u200d') ?? false;
+        state.currentError = { message: result.error, hasJoiner };
+      }
+      state.isPlaying = false;
+      animator.stop();
+      state.progress = 0;
+      updateMetricsAndErrors();
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+      return;
+    }
+
+    state.currentPattern = result.pattern;
+    state.currentError = null;
+    updateMetricsAndErrors();
+    scheduleHashSync(state.share);
+
+    if (shouldAnimate && !prefersReducedMotion()) {
+      animator.start(true);
+    } else {
+      state.isPlaying = false;
+      animator.stop();
+      state.progress = 1;
+      canvasView.renderFrame();
+    }
+  }
+
+  function switchCombineMode(combineMode: boolean): void {
+    if (state.share.combineMode === combineMode) return;
+    state.share = { ...state.share, combineMode };
+    syncControls();
+    regenerate(true);
+  }
+
+  // Wire event listeners
+  refs.openHowBtn.addEventListener('click', () =>
+    drawer.open(state.currentPattern, state.share.lang, refs.openHowBtn),
+  );
+
+  for (const btn of refs.langButtons) {
+    btn.addEventListener('click', () => {
+      state.share = { ...state.share, lang: btn.dataset.lang as UiLang };
+      applyLanguage(state.share.lang);
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  refs.playPauseBtn.addEventListener('click', () => animator.togglePlayPause());
+  refs.replayBtn.addEventListener('click', () => animator.replay());
+  refs.mergeToggleBtn.addEventListener('click', () => {
+    if (state.mergeMode) animator.stopMergeVisualizer();
+    else animator.startMergeVisualizer();
+  });
+  refs.scrubSlider.addEventListener('input', () =>
+    animator.scrubTo(Number(refs.scrubSlider.value) / 1000),
+  );
+
+  for (const btn of refs.speedButtons) {
+    btn.addEventListener('click', () => {
+      const next = Number(btn.dataset.speed);
+      state.share = { ...state.share, speed: next };
+      for (const b of refs.speedButtons) {
+        const active = Number(b.dataset.speed) === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      scheduleHashSync(state.share);
+    });
+  }
+
+  refs.tabSingle.addEventListener('click', () => switchCombineMode(false));
+  refs.tabPair.addEventListener('click', () => switchCombineMode(true));
+  refs.tabSingle.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      switchCombineMode(true);
+      refs.tabPair.focus();
+    }
+  });
+  refs.tabPair.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      switchCombineMode(false);
+      refs.tabSingle.focus();
+    }
+  });
+
+  refs.nameInput.addEventListener('input', () => {
+    state.share = { ...state.share, name: refs.nameInput.value };
+    regenerate(false);
+  });
+  refs.nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && state.currentPattern) {
+      e.preventDefault();
+      animator.start(true);
+    }
+  });
+  refs.pairAInput.addEventListener('input', () => {
+    state.share = { ...state.share, name: refs.pairAInput.value };
+    regenerate(false);
+  });
+  refs.pairBInput.addEventListener('input', () => {
+    state.share = { ...state.share, partnerName: refs.pairBInput.value };
+    regenerate(false);
+  });
+  refs.occasionInput.addEventListener('input', () => {
+    state.share = { ...state.share, occasion: refs.occasionInput.value };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+
+  refs.swapBtn.addEventListener('click', () => {
+    const a = state.share.name;
+    const b = state.share.partnerName;
+    state.share = { ...state.share, name: b, partnerName: a };
+    refs.pairAInput.value = b;
+    refs.pairBInput.value = a;
+    regenerate(false);
+    if (state.currentPattern) {
+      showToast(getUiStrings(state.share.lang).swappedMsg);
+    }
+  });
+
+  refs.stripJoinersBtn.addEventListener('click', () => {
+    state.share = {
+      ...state.share,
+      name: stripZeroWidthJoiners(state.share.name),
+      partnerName: stripZeroWidthJoiners(state.share.partnerName),
+    };
+    refs.nameInput.value = state.share.name;
+    refs.pairAInput.value = state.share.name;
+    refs.pairBInput.value = state.share.partnerName;
+    regenerate(true);
+  });
+
+  for (const btn of refs.symButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.symmetry as SymmetryMode;
+      state.share = { ...state.share, symmetryMode: next, symmetric: next !== 'none' };
+      for (const b of refs.symButtons) {
+        const active = b.dataset.symmetry === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      regenerate(true);
+    });
+  }
+
+  refs.toggleOneLine.addEventListener('change', () => {
+    state.share = { ...state.share, oneLine: refs.toggleOneLine.checked };
+    regenerate(true);
+  });
+  refs.toggleColorLoops.addEventListener('change', () => {
+    state.share = { ...state.share, colorLoops: refs.toggleColorLoops.checked };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+  refs.toggleDots.addEventListener('change', () => {
+    state.share = { ...state.share, showDots: refs.toggleDots.checked };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+  refs.toggleMirrors.addEventListener('change', () => {
+    state.share = { ...state.share, showMirrors: refs.toggleMirrors.checked };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+  refs.toggleCaption.addEventListener('change', () => {
+    state.share = { ...state.share, showCaption: refs.toggleCaption.checked };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+
+  for (const btn of refs.borderButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.border as BorderStyle;
+      state.share = { ...state.share, border: next };
+      for (const b of refs.borderButtons) {
+        const active = b.dataset.border === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  for (const btn of refs.aspectButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.aspect as AspectPreset;
+      state.share = { ...state.share, aspect: next };
+      for (const b of refs.aspectButtons) {
+        const active = b.dataset.aspect === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  for (const btn of refs.themeButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.theme as ThemeId;
+      state.share = { ...state.share, theme: next };
+      applyThemeToRoot(next);
+      for (const b of refs.themeButtons) {
+        const active = b.dataset.theme === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  refs.copyLinkBtn.addEventListener('click', async () => {
+    const hash = encodeShareHash(state.share);
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}${hash ? `#${hash}` : ''}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(getUiStrings(state.share.lang).linkCopied);
+    } catch {
+      window.history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname);
+      showToast('Link updated in the address bar.');
+    }
+  });
+
+  refs.downloadSvgBtn.addEventListener('click', () => {
+    if (!state.currentPattern) return;
+    downloadSvg(state.currentPattern, canvasView.getRenderSettings({ highlightedLoopId: null }));
+    showToast('SVG downloaded.');
+  });
+
+  refs.downloadAnimSvgBtn.addEventListener('click', () => {
+    if (!state.currentPattern) return;
+    downloadAnimatedSvg(
+      state.currentPattern,
+      canvasView.getRenderSettings({ highlightedLoopId: null }),
+      state.share.speed,
+    );
+    showToast('Animated SVG downloaded.');
+  });
+
+  refs.downloadPngBtn.addEventListener('click', async () => {
+    if (!state.currentPattern) return;
+    refs.downloadPngBtn.disabled = true;
+    try {
+      const dims = await downloadPng(
+        state.currentPattern,
+        canvasView.getRenderSettings({ highlightedLoopId: null }),
+      );
+      showToast(`PNG downloaded (${dims.width}×${dims.height}).`);
+    } catch {
+      showToast('PNG export failed in this browser.');
+    } finally {
+      refs.downloadPngBtn.disabled = !state.currentPattern;
+    }
+  });
+
+  refs.downloadWebmBtn.addEventListener('click', async () => {
+    if (!state.currentPattern || !canRecordWebm) return;
+    const t = getUiStrings(state.share.lang);
+    refs.downloadWebmBtn.disabled = true;
+    try {
+      await downloadWebm(
+        state.currentPattern,
+        canvasView.getRenderSettings({ highlightedLoopId: null }),
+        state.share.speed,
+        (frac) => {
+          refs.downloadWebmBtn.textContent = `${Math.round(frac * 100)}%…`;
+        },
+      );
+      showToast('WebM video downloaded.');
+    } catch {
+      showToast('WebM export failed in this browser.');
+    } finally {
+      refs.downloadWebmBtn.textContent = t.downloadWebm;
+      refs.downloadWebmBtn.disabled = !state.currentPattern || !canRecordWebm;
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (drawer.isOpen()) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') {
+      return;
+    }
+    if (e.key === ' ' && state.currentPattern) {
+      e.preventDefault();
+      animator.togglePlayPause();
+    } else if ((e.key === 'r' || e.key === 'R') && state.currentPattern) {
+      e.preventDefault();
+      animator.replay();
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    state.share = decodeShareHash(window.location.hash);
+    syncControls();
+    regenerate(true);
+  });
+
+  return { syncControls, regenerate };
+}
