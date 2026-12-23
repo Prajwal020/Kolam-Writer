@@ -1,7 +1,7 @@
 {
   "name": "kolam-writer",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "module",
   "description": "Turn English, Kannada, Devanagari, Tamil, or Telugu names into kolam-inspired mirror-curve art with animation, borders, offline PWA support, and SVG/PNG/WebM export.",
   "license": "MIT",

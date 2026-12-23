@@ -1,5 +1,23 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const projects = process.env.CI
+  ? [
+      {
+        name: 'chromium',
+        use: { ...devices['Desktop Chrome'] },
+      },
+    ]
+  : [
+      {
+        name: 'chrome',
+        use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+      },
+      {
+        name: 'edge',
+        use: { ...devices['Desktop Edge'], channel: 'msedge' },
+      },
+    ];
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 45_000,
@@ -19,14 +37,5 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 20_000,
   },
-  projects: [
-    {
-      name: 'chrome',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    },
-    {
-      name: 'edge',
-      use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    },
-  ],
+  projects,
 });

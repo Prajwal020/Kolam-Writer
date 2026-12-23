@@ -1,10 +1,12 @@
 # Kolam Writer
 
-Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **kolam-inspired** geometric drawings using diagonal mirror curves. Built with pure TypeScript, HTML5 Canvas for smooth stroke-by-stroke animation, shared vector geometry for static/animated **SVG**, **PNG**, and **WebM video** export, and Vitest for verification — completely client-side, offline-ready, and with zero backend.
+Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **kolam-inspired** geometric drawings using diagonal mirror curves. Pure client-side TypeScript, HTML5 Canvas for smooth stroke-by-stroke animation, shared vector geometry for static/animated **SVG**, **PNG**, and **WebM** export, offline PWA support, and **zero runtime npm dependencies**.
 
 **Live Demo:** [https://prajwal020.github.io/Kolam-Writer/](https://prajwal020.github.io/Kolam-Writer/)
 
 > **Cultural note:** Every drawing produced by Kolam Writer is a **kolam-inspired** algorithmic mirror curve. It draws visual inspiration from South Indian dot-and-loop floor art (*pulli* / *sikku* kolam), without claiming to follow every traditional rule or regional convention.
+
+> **Privacy note:** **Share links are not secret.** Your name(s), occasion line, and settings are stored as plain UTF-8 text in the URL `#hash` fragment. Do not put private or sensitive information into a shared link.
 
 ---
 
@@ -16,122 +18,120 @@ Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **
 
 ---
 
-## Why Kolam Writer? (Use Cases)
+## Use Cases
 
-- **Personalized Keepsakes & Invitations** — Frame any name or pair two names (`A + B = B + A`) in `1:1` square, `4:5` portrait greeting card, or `16:9` wallpaper ratios with an optional occasion line (e.g., *"Happy Diwali 2026"*, *"ಶುಭಾಶಯಗಳು"*).
-- **Digital Greeting Sharing** — Share compact `#hash` links storing names, script/UI language, symmetry, border, theme, framing, and occasion — recipients watch the pattern draw itself with no server or account.
-- **Animated Social Clips & Vector Art** — Download self-drawing **Animated SVGs** (pure CSS `@keyframes`, respecting reduced motion), **WebM videos** recorded from Canvas, crisp **1600×1600 / 1440×1800 / 1920×1080 PNGs**, or clean standalone **SVGs** for pen plotters, vinyl/Cricut cutters, laser engraving, and embroidery templates.
-- **Math & CS Education** — Demonstrate prefix-free binary encoding, Unicode NFC normalization across Indic blocks, group symmetry (`D₂`, `C₄`, `D₄`), graph cycles, and the billiard/mirror-curve theorem (`gcd(m, n)` loops with zero internal mirrors) via the clickable sandbox and one-line merge visualizer.
-- **Offline Workshops & Multilingual Demos** — Installable as a lightweight **PWA**, with an instant **EN | ಕನ್ನಡ** UI toggle.
+- **Personalized Keepsakes & Invitations** — Frame any name or pair two names (`A + B = B + A`) in `1:1` square, `4:5` card, or `16:9` wide wallpaper layouts with an optional occasion line.
+- **Digital Greeting Sharing** — Share compact `#hash` links storing names, script/UI language, symmetry, border, theme, framing, and occasion — no backend or database required.
+- **Plotter, Craft & Print Exports** — Download standalone **SVG** paths matching the live Canvas curve-for-curve (for plotters, vinyl cutters, laser engraving, or embroidery), **Animated SVGs**, or high-resolution **PNGs** (`1600×1600`, `1440×1800`, `1920×1080`).
+- **Math & CS Education** — Explore prefix-free binary encoding, Unicode NFC normalization, group symmetry (`D₂`, `C₄`, `D₄`), graph cycles, and the `gcd(m, n)` mirror-curve rule inside the interactive sandbox.
+- **Offline Workshops & Multilingual Use** — Installable PWA with **EN | ಕನ್ನಡ** UI toggle.
 
 ---
 
-## Features
+## Features (Verified Behaviour)
 
-| Feature | Details |
+| Feature | Verified Details |
 | --- | --- |
-| **5 Scripts** | English `A–Z` (5 bits/char, space = `26`), plus **Kannada** (`U+0C80`), **Devanagari** (`U+0900`), **Tamil** (`U+0B80`), and **Telugu** (`U+0C00`) — all NFC-normalised 128-slot blocks encoded as 7 bits per code point offset (space = `127`). Helpful guidance & one-click removal for invisible `ZWNJ`/`ZWJ` joiners. |
-| **Prefix-Free & Collision-Free** | Script/mode tags and lengths anchor from the innermost tail slot inward (`00`, `01`, `10`, `1100`, `1101`, `1110`, `1111`), while payload bits wrap concentrically from the outer ring inward. Backward-compatible with v1 English/Kannada URLs and encodings. |
-| **4 Symmetry Modes** | **4-fold reflection (`D₂`, default)**, **4-fold rotational spin (`C₄`)**, **8-fold mandala (`D₄`)**, and **Direct** (1 bit per mirror site). |
-| **One-Line Mode & Merge Player** | Merges distinct loops using Union-Find acyclic bridge-group checks (4-fold orbits → center-axis sites → 2-fold pairs → single bridges). Click **"Watch loops merge"** to animate every flip step live (`10 loops → 6 → 2 → 1`). |
-| **Two Names Combined (`A + B = B + A`)** | Canonical `(script, code-point)` sorting yields identical output regardless of input order across any pair of supported scripts. |
-| **Interactive Canvas** | High-DPI **de Casteljau** cubic Bézier stroke animation, glowing tracing nib, Play/Pause, Replay, scrub slider, speed (`0.5×–4×`), **hover/click to highlight & pin any loop**, and `prefers-reduced-motion` support. |
-| **5 Festive Borders** | Shared vector primitives for **None**, **Lotus**, **Peacock**, **Diya** (corner clay lamps + marigold festoon), and **Mango** (paisley/*maanga* vine) adapting smoothly to `1:1`, `4:5`, and `16:9`. |
-| **5 Colour Themes** | **Rice Flour on Red Floor** (default), **Turmeric & Kumkum**, **Indigo & Ivory**, **Forest & Sandalwood**, and **Chalk on Slate** — harmonized across floor, border, UI surfaces, and per-loop palettes. |
-| **Card Framing & Exports** | `1:1`, `4:5`, and `16:9` aspect presets + optional occasion line. Export **SVG**, **Animated SVG**, high-res **PNG**, or **WebM video** (when supported by the browser). |
-| **EN / ಕನ್ನಡ UI & PWA** | Toggle between English and Kannada interface strings (`ಕೋಲಂ ರೈಟರ್`). Includes Web App Manifest and production Service Worker for offline caching. |
-| **Interactive "How It Works"** | Live bit breakdown of your current name + clickable mini mirror-curve sandbox (`2×3`, `3×3`, `4×4`, `4×6`) demonstrating `gcd(m, n)` live. |
+| **5 Scripts** | English `A–Z` (5 bits/char, space = `26`); Kannada (`U+0C80`), Devanagari (`U+0900`), Tamil (`U+0B80`), and Telugu (`U+0C00`) NFC-normalised 7 bits per code point offset (space = `127`). Limit: **32 NFC code points** per name (note: 8 Devanagari nukta letters `U+0958`–`U+095F` expand from 1 to 2 code points under Unicode NFC). Digits, mixed scripts inside one name, control/bidi chars, and lone surrogates are rejected. |
+| **Invisible Joiners (`ZWJ`/`ZWNJ`)** | Rejected with a targeted error message and a one-click **Remove invisible joiners** button shown *only* for joiner errors. |
+| **4 Symmetry Modes** | **4-fold reflection (`D₂`, default)**, **4-fold rotational spin (`C₄`)**, **8-fold mandala (`D₄`)**, and **Direct** (1 bit/site). Verified against independent group definitions and geometric Bézier checks. |
+| **One-Line Mode & Merge Player** | Merges loops using Union-Find acyclic bridge checks (4-fold orbits → center-axis sites → 2-fold pairs → single bridges). Displays **requested vs. achieved symmetry** with an explanation whenever flips give up symmetry. **"Watch loops merge"** animates the real algorithm steps live. |
+| **Two Names (`A + B = B + A`)** | Canonical `(script, code-point)` sorting yields identical output regardless of order across all `5 × 5 = 25` script combinations. |
+| **Animation & Controls** | High-DPI **de Casteljau** cubic Bézier stroke animation, Play/Pause, Replay, scrub slider, speed (`0.5×–4×`), hover/click loop highlight & pinning (touch-friendly click toggle), `visibilitychange` background pause, monotonic run tokens, `prefers-reduced-motion` support, and keyboard shortcuts (`Space`, `R`, `Esc`) suppressed inside inputs/buttons/`contenteditable`. |
+| **5 Borders & 5 Themes** | Borders: **None**, **Lotus**, **Peacock**, **Diya**, **Mango** (shared vector primitives). Themes: **Rice Flour on Red Floor** (default), **Turmeric & Kumkum**, **Indigo & Ivory**, **Forest & Sandalwood**, **Chalk on Slate** — **0 axe WCAG 2.2 AA violations** across all 5 themes in Chrome and Edge. |
+| **Card Framing & Exports** | `1:1` (`1600×1600` PNG), `4:5` (`1440×1800` PNG), `16:9` (`1920×1080` PNG) + optional occasion line (truncated safely at 48 grapheme clusters). Exports **SVG**, **Animated SVG** (CSS `@keyframes` + reduced-motion override), **PNG**, and **WebM** (feature-detected; guarded against empty encoder stubs). |
+| **Offline PWA** | Build-time SHA-256 `CACHE_NAME` precaches all hashed JS/CSS, HTML, manifest, SVG favicon, and `192`/`512`/`maskable`/`apple-touch` PNG icons. `kolam-writer-*` cache isolation never deletes sibling apps' caches. Matches `crossorigin` assets with `ignoreVary: true` and refuses to cache HTTP error responses. |
 
 ---
 
-## How It Works
+## How It Works & Four Uniqueness Claims
 
-```mermaid
-flowchart LR
-    A["Input name(s)<br/>5 scripts"] --> B["Normalise &amp; validate<br/>(NFC + whitespace)"]
-    B --> C["Prefix-free encoder<br/>Header + Payload bits"]
-    C --> D["Smallest n×n grid<br/>D₂ / C₄ / D₄ / Direct"]
-    D --> E["Diagonal loop tracer<br/>(gcd(m,n) when empty)"]
-    E --> F{"One-line mode?"}
-    F -- Yes --> G["Symmetry-preserving flips<br/>until 1 loop remains"]
-    F -- No --> H["C¹ cubic Béziers"]
-    G --> H
-    H --> I["Shared LayoutPlan<br/>&amp; 5 Vector Borders"]
-    I --> J["Canvas animation,<br/>hover &amp; WebM video"]
-    I --> K["Static / Animated SVG<br/>&amp; High-res PNG"]
-```
+1. **Encoding (`src/core/encoding.ts`, `src/core/combine.ts`):** Prefix-free tags (`00` English, `01` Kannada, `10` compact EN/KN pair, `1100` Devanagari, `1101` Tamil, `1110` Telugu, `1111` extended pair) plus 5-bit length fields (`length - 1`). Existing v1/v2 encodings and share links remain byte-for-byte compatible.
+2. **Concentric Orbit Placement (`src/core/grid.ts`):** Payload bits fill outermost orbits first (`0, 1, ...`); header bits anchor **reversed from the innermost slot inward** (`capacity - 1, capacity - 2, ...`).
+3. **Loop Tracing (`src/core/mirrorCurve.ts`):** Diagonal lines traverse all `4mn` segments, reflecting off walls and mirrors (`1`) while crossing `0`s. With zero internal mirrors, loop count always equals **`gcd(m, n)`** (exhaustively tested for `m, n ∈ [1..14]`).
+4. **Honest One-Line Examples (current v2 algorithm):**
+   - `ADA` (`7×7`, `D₂`): **`5 → 1` loops** (`4` flips, asymmetric)
+   - `KAVYA` (`8×8`, `D₂`): **`6 → 1` loops** (`5` flips, asymmetric)
+   - `PRIYA` (`8×8`, `D₂`): **`12 → 1` loops** (`11` flips, asymmetric)
+   - `ಕನ್ನಡ` (`10×10`, `D₂`): **`16 → 1` loops** (`15` flips, **preserves horizontal 2-fold symmetry**)
 
-### Bit Encoding (Backward-Compatible with v1)
+### Uniqueness Audit (Four Separate Claims)
 
-| Mode / Script | Header Tag | Payload |
+| Claim | Status | Measured Evidence |
 | --- | --- | --- |
-| **English** (`A–Z`) | `00` + `len-1` (5 bits) | 5 bits/char (`A=0..Z=25`, space=`26`) |
-| **Kannada** (`U+0C80..0CFE`) | `01` + `len-1` (5 bits) | 7 bits/cp (`cp - 0x0C80`, space=`127`) |
-| **Compact Pair** (EN/KN) | `10` + `sA(1)` + `lenA-1(5)` + `sB(1)` + `lenB-1(5)` | `payloadA + payloadB` |
-| **Devanagari** (`U+0900..097E`) | `1100` + `len-1` (5 bits) | 7 bits/cp (`cp - 0x0900`, space=`127`) |
-| **Tamil** (`U+0B80..0BFE`) | `1101` + `len-1` (5 bits) | 7 bits/cp (`cp - 0x0B80`, space=`127`) |
-| **Telugu** (`U+0C00..0C7E`) | `1110` + `len-1` (5 bits) | 7 bits/cp (`cp - 0x0C00`, space=`127`) |
-| **Extended Pair** (any 2 of 5) | `1111` + `sA(3)` + `lenA-1(5)` + `sB(3)` + `lenB-1(5)` | `payloadA + payloadB` |
-
-Payload bits fill concentric orbits **from the outer ring inward** (`0, 1, ...`), while header bits anchor **reversed from the innermost slot inward** (`capacity - 1, capacity - 2, ...`). Because tags are prefix-free from the tail inward, variable header lengths (7, 9, 14, or 20 bits) can never collide even when they share the exact same `n × n` grid.
-
-### Worked Example — `"ADA"` (22 bits → 7×7 grid)
-- `00` (English) · `00010` (length 3, stored as 2) · `00000` (A) · `00011` (D) · `00000` (A)
-
-### Worked Example — `"ಕನ್ನಡ"` (42 bits → 10×10 grid)
-- `01` (Kannada) · `00100` (length 5, stored as 4) · `0010101` (`ಕ`, 21) · `0101000` (`ನ`, 40) · `1001101` (`್`, 77) · `0101000` (`ನ`, 40) · `0100001` (`ಡ`, 33)
-
-### Mirror-Curve Theorem & One-Line Mode
-- Lines travel diagonally at 45°, reflecting off outer walls and mirrors (`1`) while crossing straight through open gaps (`0`).
-- With **zero internal mirrors**, an `m × n` dot grid always partitions into exactly **`gcd(m, n)`** closed loops.
-- Flipping any bridge where two distinct loops meet always drops the loop count by 1. One-line mode prioritizes full **4-fold `D₂` orbit flips**, then **center-axis flips**, then **2-fold pairs**, keeping extra symmetry wherever possible (e.g., `PRIYA` merges **10 loops → 1** in just 3 steps while preserving 2-fold symmetry).
+| **1. Encoding uniqueness** (`bits`) | **Unique (injective)** | Proven by lossless `decodeName`/`decodeNamePair` across 960 seeded inputs (`1..32` code points, all 5 scripts) and all 25 script pairs. |
+| **2. Base-grid uniqueness** (`oneLine: false`, default) | **Unique** | `702/702` exhaustive 1- & 2-letter English + `1,000/1,000` seeded multi-script names → **0 collisions**. |
+| **3. One-line final-pattern uniqueness** (`oneLine: true`) | **NOT injective (`KNOWN LIMITATION`)** | Exhaustive 702 1- & 2-letter English names: **`350/702` unique (`352` collisions)**, e.g., `BQ & BR`, `BS & BT`, `BU & BV`, because bridge flips merge Hamming-distance-1 base grids onto the same 1-loop pattern. Sample of 500 seeded 4–8 letter English names: `500/500` unique (`0` observed, though collisions remain mathematically possible). No artificial noise is added to hide this. |
+| **4. Visual uniqueness** | Matches claim 2 (default) or claim 3 (one-line) | Geometry is strictly deterministic from the grid; without captions, colliding one-line grids render identically. |
 
 ---
 
-## Architecture
+## Performance Measurements (Median ms, Node v24)
 
-```text
-src/
-  core/        # Pure rendering-independent algorithms (encoding, combine, grid, tracer, geometry, share)
-  render/      # Shared LayoutPlan, 5 themes, 5 vector borders, de Casteljau slicer, hit-test, Canvas/SVG/PNG/WebM
-  ui/          # EN/KN i18n dictionary, accessible "How it works" drawer, clickable mini mirror sandbox
-  main.ts      # App state, rAF animator, merge visualizer, hover inspection, PWA registration
-  styles.css   # Mobile-first theme-reactive editorial styling
-  __tests__/   # 7 Vitest suites (47 tests)
-public/        # favicon.svg, manifest.webmanifest, sw.js (offline service worker)
-scripts/       # verify-dist.mjs (CI smoke check), generate-showcase.ts
-showcase/      # Vector gallery SVGs generated directly from the app engine
-```
+| Input | Grid | Loops | Generate | SVG Export | Hit-Test | Merge Timeline |
+| --- | --- | --- | --- | --- | --- | --- |
+| `ADA` (`D₂`) | `7×7` | `5 → 5` | `0.55 ms` | `0.49 ms` | `0.07 ms` | — |
+| `KAVYA` (`D₂`) | `8×8` | `6 → 6` | `0.26 ms` | `0.42 ms` | `0.07 ms` | — |
+| `PRIYA` (`D₂`, one-line) | `8×8` | `12 → 1` | `0.85 ms` | `0.44 ms` | `0.06 ms` | `1.72 ms` |
+| `ಕನ್ನಡ` (`D₂`, one-line) | `10×10` | `16 → 1` | `1.14 ms` | `0.57 ms` | `0.10 ms` | `2.10 ms` |
+| `RAM + SITA` (`D₄`) | `14×14` | `38 → 38` | `2.38 ms` | `0.98 ms` | `0.21 ms` | — |
+| 32-char Kannada (`D₂`, one-line) | `22×22` | `44 → 1` | `12.41 ms` | `1.93 ms` | `0.47 ms` | `42.39 ms` |
+| 32+32 Kannada pair (`D₂`) | `31×31` | `63 → 63` | `3.39 ms` | `3.57 ms` | `1.09 ms` | — |
+
+Every typical and worst-case generation/export/hit-test completes under a 16 ms frame budget without Web Workers or extra caches.
 
 ---
 
-## Local Development & Verification
+## Browser Support & Export Limits
+
+| Browser | Tested? | Notes |
+| --- | --- | --- |
+| **Google Chrome (desktop, Windows)** | **Yes (Playwright + axe)** | All E2E, WCAG 2.2 AA (0 violations across 5 themes), responsive `320–1440 px`, SVG/Animated SVG/PNG, and offline SW tests pass. |
+| **Microsoft Edge (desktop, Windows)** | **Yes (Playwright + axe)** | Full functional, responsive, export, and WCAG 2.2 AA suite passes. |
+| **Playwright Chromium (Ubuntu CI)** | Configured in CI | Runs on every push/PR to `main`. |
+| **Firefox / Safari (WebKit) / physical mobile** | **Not tested** | Expected to work with modern standards, not verified on those engines yet. |
+
+- **WebM video export:** Depends on browser `MediaRecorder` + `canvas.captureStream()` encoding support. Headless Chromium emits an empty `110 B` WebM stub, which our `< 1024 B` guard catches and surfaces as a toast recommending **Animated SVG**.
+- **Offline Indic fonts:** First online visit caches Google Fonts stylesheets (`stale-while-revalidate`) and `.woff2` binaries (`cache-first`). If opened offline *before* fonts download, browsers fall back to system fonts for Indic glyphs.
+- **PWA install icons:** Includes `192×192` (`any`), `512×512` (`any`), `512×512` (`maskable`), and `180×180` (`apple-touch-icon`).
+
+---
+
+## Known Limitations
+
+- **One-line final patterns are not strictly unique** on very small grids (documented above).
+- **Devanagari NFC expansions:** `U+0958`–`U+095F` decompose into 2 code points under Unicode NFC, so a 30-character string with 3+ such characters exceeds the 32-code-point limit.
+- **`npm audit` (dev-only):** 3 advisories remain in `devDependencies` (`vitest 3.x` via `tinypool` / `@vitest/mocker`). npm reports a **major upgrade** (`vitest@5.1.2`) as the fix, which was intentionally not forced. The app ships **zero runtime npm dependencies**.
+- **No traditional-kolam claim:** All output is **kolam-inspired** algorithmic mirror art.
+- **Share links are plaintext URL hashes:** Not encrypted or secret.
+
+---
+
+## Commands
 
 ```bash
-npm install
-npm run dev                     # Vite dev server (usually http://localhost:5173/)
-npm test                        # Run all 47 Vitest tests across 7 suites
-npm run build                   # Type-check (tsc --noEmit) + Vite production build
-node scripts/verify-dist.mjs    # Smoke-check dist/ HTML, asset links & PWA files
-npm run preview                 # Preview production dist/ locally
+npm install                  # install dev dependencies (TypeScript, Vite, Vitest, Playwright, axe)
+npm run dev                  # start Vite dev server (usually http://localhost:5173/)
+npx tsc --noEmit             # strict TypeScript type-check
+npm test                     # run all 62 Vitest unit, maths & SW isolation tests
+npm run build                # type-check + production build into dist/ with SW precache injection
+node scripts/verify-dist.mjs # smoke-check dist/ HTML, bundles, manifest, icons & SW precache list
+npm run test:e2e             # run Playwright + axe E2E suite against preview of dist/
+npm run icons                # regenerate public/icons/*.png from zero-dependency SDF script
+npm run preview              # serve dist/ locally
 ```
 
 > **Note:** Opening the raw project root with a static server (like VS Code Live Server on port `5500`) shows a blank screen because browsers cannot run `/src/main.ts`. Use `npm run dev`, or open `/dist/` after `npm run build`.
 
 ---
 
-## GitHub Pages Deployment
+## Manual GitHub Repository Settings (Not Changed Automatically)
 
-The repo ships with `base: './'` in `vite.config.ts` and `.github/workflows/deploy.yml`:
-1. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
-2. Every push to `main` runs `npm ci`, `npm test`, `npm run build`, `node scripts/verify-dist.mjs`, and deploys `dist/`.
-3. **Optional repo polish:** add `https://prajwal020.github.io/Kolam-Writer/` to the repo's **About → Website** field, add topics (`typescript`, `canvas`, `svg`, `generative-art`, `kolam`, `kannada`, `pwa`, `vitest`), and export a `16:9` PNG from the app as the GitHub **Social Preview**.
-
----
-
-## Tech Stack
-
-TypeScript (strict mode) · Vite · HTML5 Canvas · SVG (static & CSS-animated) · WebM (`MediaRecorder`) · Service Worker PWA · Vitest — **zero runtime npm dependencies**.
+Git pushes cannot modify repository web settings. Configure these once on GitHub:
+1. **Settings → Pages → Build and deployment → Source:** select **GitHub Actions** (so `.github/workflows/deploy.yml` gates deployment on `verify`).
+2. **About (gear icon on repo home):** set **Website** to `https://prajwal020.github.io/Kolam-Writer/` and add topics: `kolam`, `mirror-curves`, `generative-art`, `kannada`, `typescript`, `canvas`, `svg`, `pwa`, `vitest`, `playwright`.
+3. **Settings → General → Social preview:** upload a `16:9` PNG exported from the app (`1920×1080` or cropped `1280×640`).
+4. **Releases → Draft a new release:** tag `v2.0.1` and paste the release notes from [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 

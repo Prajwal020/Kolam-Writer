@@ -1,7 +1,9 @@
-name: Deploy to GitHub Pages
+name: Verify and Deploy to GitHub Pages
 
 on:
   push:
+    branches: ['main']
+  pull_request:
     branches: ['main']
   workflow_dispatch:
 
@@ -15,10 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,20 +32,38 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Unit & maths audit tests
         run: npm test
 
-      - name: Type-check and build
+      - name: Build production bundle
         run: npm run build
 
-      - name: Verify built dist assets
+      - name: Verify dist, manifest, icons, and SW precache list
         run: node scripts/verify-dist.mjs
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E, axe WCAG 2.2 AA & offline SW tests
+        run: npx playwright test --project=chromium
+
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: verify
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
