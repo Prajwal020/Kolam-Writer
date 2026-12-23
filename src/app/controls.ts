@@ -45,13 +45,13 @@ export function bindAppControls(deps: ControlsDeps): {
     if (el) el.textContent = text;
   }
 
-  function showToast(msg: string): void {
+  function showToast(msg: string, durationMs = 2800): void {
     refs.shareToast.textContent = msg;
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
       refs.shareToast.textContent = '';
       toastTimer = null;
-    }, 2800);
+    }, durationMs);
   }
 
   function applyLanguage(lang: UiLang): void {
@@ -628,7 +628,7 @@ export function bindAppControls(deps: ControlsDeps): {
       );
       showToast('WebM video downloaded.');
     } catch {
-      showToast('WebM export failed in this browser.');
+      showToast('WebM export unavailable here — try Animated SVG instead.', 5500);
     } finally {
       refs.downloadWebmBtn.textContent = t.downloadWebm;
       refs.downloadWebmBtn.disabled = !state.currentPattern || !canRecordWebm;

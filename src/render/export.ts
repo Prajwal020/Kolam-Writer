@@ -4,8 +4,8 @@ import { ASPECT_PRESETS } from './layout';
 import { renderAnimatedPatternSvg, renderPatternSvg } from './svg';
 
 const WEBM_CODEC_CANDIDATES = [
-  'video/webm;codecs=vp9',
   'video/webm;codecs=vp8',
+  'video/webm;codecs=vp9',
   'video/webm',
 ] as const;
 
@@ -166,6 +166,7 @@ export async function downloadWebm(
     }
 
     stream = canvas.captureStream(30);
+    const videoTrack = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
     recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (ev) => {
@@ -185,7 +186,9 @@ export async function downloadWebm(
     const totalMs = drawMs + holdMs;
 
     drawKolamToCanvas(ctx, pattern, settings, 0, width, height);
-    recorder.start();
+    // Timeslice flushing avoids empty single-buffer flushes on some Chromium builds.
+    recorder.start(200);
+    videoTrack?.requestFrame?.();
 
     const start = performance.now();
     await new Promise<void>((resolve) => {
@@ -193,6 +196,7 @@ export async function downloadWebm(
         const elapsed = now - start;
         const p = Math.min(1, elapsed / drawMs);
         drawKolamToCanvas(ctx, pattern, settings, p, width, height);
+        videoTrack?.requestFrame?.();
         onProgress?.(Math.min(1, elapsed / totalMs));
         if (elapsed >= totalMs) {
           resolve();
@@ -204,9 +208,15 @@ export async function downloadWebm(
     });
 
     if (recorder.state !== 'inactive') {
+      if (typeof recorder.requestData === 'function') {
+        recorder.requestData();
+      }
       recorder.stop();
     }
     const blob = await donePromise;
+    if (blob.size < 1024) {
+      throw new Error('Video encoder produced an empty file in this browser.');
+    }
     triggerDownload(blob, makeExportFilename(pattern, 'webm', 'animated'));
   } finally {
     if (frameHandle !== null) {

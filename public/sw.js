@@ -12,6 +12,7 @@ const PRECACHE_ASSETS = /*__PRECACHE_START__*/ [
 
 const GOOGLE_FONT_STYLES_HOST = 'fonts.googleapis.com';
 const GOOGLE_FONT_FILES_HOST = 'fonts.gstatic.com';
+const MATCH_OPTS = { ignoreSearch: true, ignoreVary: true };
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -51,22 +52,26 @@ function cachePutSafe(event, cacheName, request, response, allowOpaque) {
   event.waitUntil(caches.open(cacheName).then((cache) => cache.put(request, copy)));
 }
 
+function offlineResponse() {
+  return new Response('', { status: 504, statusText: 'Offline' });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Google Fonts CSS: stale-while-revalidate
+  // Google Fonts CSS: stale-while-revalidate; never return undefined to respondWith().
   if (url.hostname === GOOGLE_FONT_STYLES_HOST) {
     event.respondWith(
       caches.open(FONT_CACHE_NAME).then((cache) =>
-        cache.match(req).then((cached) => {
+        cache.match(req, MATCH_OPTS).then((cached) => {
           const networkPromise = fetch(req)
             .then((res) => {
               cachePutSafe(event, FONT_CACHE_NAME, req, res, true);
               return res;
             })
-            .catch(() => cached);
+            .catch(() => cached || offlineResponse());
           return cached || networkPromise;
         }),
       ),
@@ -78,12 +83,14 @@ self.addEventListener('fetch', (event) => {
   if (url.hostname === GOOGLE_FONT_FILES_HOST) {
     event.respondWith(
       caches.open(FONT_CACHE_NAME).then((cache) =>
-        cache.match(req).then((cached) => {
+        cache.match(req, MATCH_OPTS).then((cached) => {
           if (cached) return cached;
-          return fetch(req).then((res) => {
-            cachePutSafe(event, FONT_CACHE_NAME, req, res, true);
-            return res;
-          });
+          return fetch(req)
+            .then((res) => {
+              cachePutSafe(event, FONT_CACHE_NAME, req, res, true);
+              return res;
+            })
+            .catch(() => offlineResponse());
         }),
       ),
     );
@@ -105,19 +112,24 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches
             .open(CACHE_NAME)
-            .then((cache) => cache.match('./index.html', { ignoreSearch: true })),
+            .then((cache) =>
+              cache
+                .match('./index.html', MATCH_OPTS)
+                .then((hit) => hit || cache.match('./', MATCH_OPTS) || offlineResponse()),
+            ),
         ),
     );
     return;
   }
 
   // Same-origin static assets (hashed JS/CSS/icons/manifest): cache-first within our own cache only.
+  // ignoreVary handles crossorigin module scripts/CSS when servers emit Vary: Origin.
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.match(req, { ignoreSearch: true }).then((cached) => {
+      cache.match(req.url, MATCH_OPTS).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          cachePutSafe(event, CACHE_NAME, req, res, false);
+          cachePutSafe(event, CACHE_NAME, req.url, res, false);
           return res;
         });
       }),
