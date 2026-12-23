@@ -580,4 +580,62 @@ test.describe('Kolam Writer production-hardening E2E', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('V4.0: Traditions regional families, tutorials, printable A4 guide, mobile nav & axe', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'Run full V4.0 heritage checks on Chrome');
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.goto('/');
+    await page.click('#nav-traditions');
+    await expect(page.locator('#traditions-panel')).toBeVisible();
+    await expect(page.locator('#trad-active-title')).toContainText('Sikku Kolam');
+
+    // Cycle through distinct regional families
+    await page.click('[data-trad="diamond-idu-pulli"]');
+    await expect(page.locator('#trad-active-title')).toContainText('Idu Pulli Diamond');
+    await page.click('[data-trad="andhra-muggu"]');
+    await expect(page.locator('#trad-active-title')).toContainText('Muggu Star');
+    await page.click('[data-trad="karnataka-rangoli"]');
+    await expect(page.locator('#trad-active-title')).toContainText('Rangoli');
+    await page.click('[data-trad="kerala-pookalam"]');
+    await expect(page.locator('#trad-active-title')).toContainText('Pookalam');
+
+    // Step tutorial player forward & back to full
+    await page.click('#trad-tut-next');
+    await expect(page.locator('#trad-tut-status')).toContainText('Tutorial step 1');
+    await page.click('#trad-tut-full');
+    await expect(page.locator('#trad-tut-status')).toContainText('Showing complete pattern');
+
+    // Download physically scaled printable A4 drawing guide SVG
+    const [guideDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#print-download-svg'),
+    ]);
+    const guideText = readFileSync((await guideDl.path())!, 'utf8');
+    expect(guideText).toContain('width="210mm" height="297mm"');
+    expect(guideText).toContain('50 mm (1.97 in) calibration bar');
+
+    // Screenshot showing regional heritage + dot grids + motifs + knowledge
+    await page.click('[data-trad="tamil-sikku"]');
+    await page.screenshot({ path: join(SHOT_DIR, 'v4-traditions-view.png'), fullPage: true });
+
+    // axe WCAG 2.2 AA check on Traditions view
+    const tradAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(tradAxe.violations, JSON.stringify(tradAxe.violations.map((v) => v.id))).toEqual([]);
+
+    // Confirm 0 horizontal overflow on 375px phone with all 6 nav items
+    await page.setViewportSize({ width: 375, height: 812 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+
+    // Open a curated inspiration collection straight into Create
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.locator('#trad-collections button', { hasText: 'Open in Create' }).nth(1).click();
+    await expect(page.locator('#workspace-main')).toBeVisible();
+    await expect(page.locator('#pair-a-input')).toHaveValue('RAM');
+
+    expect(errors).toEqual([]);
+  });
 });

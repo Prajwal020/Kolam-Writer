@@ -1,6 +1,6 @@
 # Kolam Writer
 
-Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **kolam-inspired** geometric drawings using diagonal mirror curves. Pure client-side TypeScript, HTML5 Canvas with procedural materials & surfaces, shared vector geometry for static/animated **SVG**, **PNG**, **Transparent PNG**, **Print PDF**, and **WebM** export, shareable Presentation Mode, local Collection, offline PWA support, and **zero runtime npm dependencies**.
+**Kolam Writer v4.0** is a cultural, artistic, and mathematical studio — turning English, Kannada, Devanagari, Tamil, or Telugu names into deterministic **kolam-inspired** mirror curves, alongside procedural materials, presentation mode, local collection, a 7-step **Kolam Decoder**, interactive **Manual Mirror Studio & Merge Lab**, **Mathematical Laboratory & Challenges**, researched **Regional Traditions** (kept separate from name encoding), step-by-step tutorials, and scaled printable drawing guides. Pure client-side TypeScript, Canvas & SVG, offline PWA, and **zero runtime npm dependencies**.
 
 **Live Demo:** [https://prajwal020.github.io/Kolam-Writer/](https://prajwal020.github.io/Kolam-Writer/)
 
@@ -43,6 +43,8 @@ Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **
 | **V3.0 Materials & Surfaces** | **7 deterministic materials** (`Vector`, `Rice Flour`, `Chalk`, `Turmeric & Kumkum`, `Rangoli Sand`, `Gold Foil`, `Ink & Nib`) and **10 cached procedural surfaces** (`Theme`, `Red Oxide`, `Terracotta`, `Stone`, `Granite`, `Slate`, `Paper`, `Sandstone`, `Wood`, `Textile`) decoupled strictly from mathematical geometry, with adjustable texture density (`25%–200%`), 4 quality presets (`Low`/`Balanced`/`High`/`Export`), subtle studio lighting, and 5 drawing-tip animation styles. SVG exports clean vector paths; PNG/PDF preserve raster textures. |
 | **Presentation Mode & Sound** | Distraction-free full-screen view via `Present` or shareable `#...&present=1` URLs, with recipient/combined names, occasion, message, sender, Replay, Copy Presentation Link, Fullscreen toggle (feature-detected), and optional Web Audio procedural foley (`Powder`, `Chalk`, `Paper`, `Ambience`) — **muted by default**, never autoplays, zero external audio files. |
 | **Local Collection** | Private browser `localStorage` gallery (`kw-collection-v1`) storing compact versioned creation specs (no account or cloud upload): live thumbnails, search, favourites filter, rename, duplicate, delete, reopen, present, and schema-validated JSON export/import with quota/corruption/blocked-storage handling. Clearing browser site data removes saved items. |
+| **V3.1 Exploration (`Studio`, `Decode`, `Learn`)** | **Kolam Decoder** (`src/core/decoding/decoder.ts`): 7-step inverse decoder (Beginner & Advanced Math views) for valid base grids, portable `kw-spec-v1` JSON, share URLs, embedded `<metadata id="kw-spec">` SVGs, and one-line grids *with* flip history; refuses broken orbits/arbitrary grids/photos honestly. **Manual Mirror Studio & Merge Lab**: `2×2–12×12` grid, symmetry-aware editing (`Direct`/`H`/`V`/`180°`/`D₂`/`C₄`/`D₄`), Undo/Redo, seeded patterns, bridge highlighting, merge strategy comparison, step reverts. **Math Analysis Dashboard** in `Create` with live char→bit→orbit highlighting. **Learn Lab**: 9 interactive experiments (`binary`, `prefix-free`, `gcd(m,n)`, `mirrors`, `D₂/C₄/D₄`, `cycles`, `Union-Find`, `Bézier`, `determinism`) + 6 engine-validated challenges distinguishing `proven optimal` vs `any valid`. |
+| **V4.0 Cultural Heritage (`Traditions`)** | Separate `src/core/traditional/` engine (never conflated with Name Art encoding): 4 dot-grid families (`ner-pulli`, `idu-pulli-diamond`, `staggered-hex`, `radial-rings`), 5 distinct algorithmic interpretations (`Tamil Sikku`, `Diamond Idu Pulli`, `Andhra/Telangana Muggu`, `Karnataka Rangoli`, `Kerala Pookalam`) with formal constraint checks, attributed motif library, cited cultural knowledge library, step-by-step tutorial player, curated contemporary collections, and physically scaled `A4`/`Letter` printable drawing guides (`mm`/`cm`/`in` + `50 mm` calibration bar). |
 | **Offline PWA** | Build-time SHA-256 `CACHE_NAME` precaches all hashed JS/CSS, HTML, manifest, SVG favicon, and `192`/`512`/`maskable`/`apple-touch` PNG icons. `kolam-writer-*` cache isolation never deletes sibling apps' caches. Matches `crossorigin` assets with `ignoreVary: true` and refuses to cache HTTP error responses. |
 
 ---
@@ -100,6 +102,18 @@ Every typical and worst-case generation/export/hit-test completes under a 16 ms 
 
 ---
 
+## Cultural Sources & Research Limitations (V4.0)
+
+- **Siromoney, G., Siromoney, R., & Krithivasan, K. (1974).** *"Array grammars and kolam."* *Computer Graphics and Image Processing*, Vol. 3, Issue 1, pp. 63–82.
+- **Gerdes, P. (1997).** *"On mirror curves and Lunda-designs."* *Computers & Graphics*, Vol. 21, No. 3, pp. 371–378.
+- **Gerdes, P. (2000).** *Geometry from Africa: Mathematical and Educational Explorations*, Ch. 4. Mathematical Association of America.
+- **Ascher, M. (2002).** *"The Kolam Tradition."* *American Scientist*, Vol. 90, No. 1, pp. 56–63.
+- **Nagarajan, V. (2018/2019).** *Feeding a Thousand Souls: Women, Ritual, and Ecology in India—An Exploration of the Kōlam.* Oxford University Press (`ISBN 9780195170825` hc / `9780190858070` pb).
+
+**Limitations:** No direct practitioner interviews or field ethnography were conducted for this project. Every name-encoded drawing is a **kolam-inspired** algorithmic mirror curve, and every regional generator inside `Traditions` is explicitly labeled as an **algorithmic interpretation** rather than culturally authenticated ritual artwork. Tutorial step ordering illustrates algorithmic traversal for practice rather than claiming one universal hand-drawing order. Interface localization currently covers verified English and Kannada (strictly separate from the 5 encoding scripts). Printable guides are scaled for hand drawing on paper; CNC/embroidery tolerances are not guaranteed.
+
+---
+
 ## Known Limitations
 
 - **One-line final patterns are not strictly unique** on very small grids (documented above).
@@ -116,7 +130,7 @@ Every typical and worst-case generation/export/hit-test completes under a 16 ms 
 npm install                  # install dev dependencies (TypeScript, Vite, Vitest, Playwright, axe)
 npm run dev                  # start Vite dev server (usually http://localhost:5173/)
 npx tsc --noEmit             # strict TypeScript type-check
-npm test                     # run all 69 Vitest unit, maths, V3.0 & SW isolation tests
+npm test                     # run all 79 Vitest unit, maths, V3.0/V3.1/V4.0 & SW tests
 npm run build                # type-check + production build into dist/ with SW precache injection
 node scripts/verify-dist.mjs # smoke-check dist/ HTML, bundles, manifest, icons & SW precache list
 npm run test:e2e             # run Playwright + axe E2E suite against preview of dist/
@@ -134,7 +148,7 @@ Git pushes cannot modify repository web settings. Configure these once on GitHub
 1. **Settings → Pages → Build and deployment → Source:** select **GitHub Actions** (so `.github/workflows/deploy.yml` gates deployment on `verify`).
 2. **About (gear icon on repo home):** set **Website** to `https://prajwal020.github.io/Kolam-Writer/` and add topics: `kolam`, `mirror-curves`, `generative-art`, `kannada`, `typescript`, `canvas`, `svg`, `pwa`, `vitest`, `playwright`.
 3. **Settings → General → Social preview:** upload a `16:9` PNG exported from the app (`1920×1080` or cropped `1280×640`).
-4. **Releases → Draft a new release:** tag `v3.0.0` and paste the release notes from [CHANGELOG.md](./CHANGELOG.md).
+4. **Releases → Draft a new release:** tag `v4.0.0` and paste the release notes from [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 

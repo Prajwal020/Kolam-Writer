@@ -1,9 +1,9 @@
 {
   "name": "kolam-writer",
   "private": true,
-  "version": "3.1.0",
+  "version": "4.0.0",
   "type": "module",
-  "description": "Kolam-inspired generative art studio: turn English, Kannada, Devanagari, Tamil, or Telugu names into mirror-curve art with procedural materials, surfaces, presentation mode, local collection, and SVG/PNG/PDF/WebM export.",
+  "description": "Kolam Writer v4.0: cultural and mathematical studio with name-to-mirror-curve art, procedural materials, presentation mode, local collection, decoder, interactive editor, math lab, regional traditions, tutorials, and printable drawing guides.",
   "license": "MIT",
   "homepage": "https://prajwal020.github.io/Kolam-Writer/",
   "repository": {

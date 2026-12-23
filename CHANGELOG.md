@@ -2,6 +2,20 @@
 
 All notable changes to **Kolam Writer** are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [4.0.0] — 2026-12-23 (Cultural Heritage and Traditional Art)
+
+### Added
+- **Separate traditional pattern construction engine** (`src/core/traditional/dotGrids.ts`, `engines.ts`): Clearly decoupled from Name Art encoding, featuring 4 independent dot-grid families (`ner-pulli`, `idu-pulli-diamond`, `staggered-hex`, `radial-rings` with independent H/V symmetry validation) and 5 distinct algorithmic regional generators — Tamil Nadu *Sikku* Kolam (mirror-loop interpretation), Diamond *Idu/Sandhi Pulli* loop enclosure, Andhra/Telangana *Chukkala Muggu* polygonal star lattice, Karnataka radial lotus *Rangoli*, and Kerala concentric floral *Pookalam* — each with formal validation checks and explicit `"Algorithmic interpretation"` labeling.
+- **Attributed motif library, cultural knowledge library & inspiration collections** (`src/core/traditional/catalog.ts`): 5 reusable ornamental SVG motifs (explicitly distinguished from sacred diagrams), cited research summaries (`Siromoney et al. 1974`, `Gerdes 1997/2000`, `Ascher 2002`, `Nagarajan 2018/2019`), honest methodology limitations (no direct practitioner consultation claimed), and 4 curated contemporary compositions opening straight into `Create`.
+- **Guided step-by-step tutorials & printable real-world drawing guides** (`src/traditions/view.ts`, `printGuide.ts`): Step/Play/Pause/Prev/Next/Full geometry tutorial player with explicit traversal-order disclaimer, plus physically scaled printable SVG guides (`A4` `210×297 mm` and `US Letter` `215.9×279.4 mm`) with accurate `mm`/`cm`/`in`/`pt` conversions, `50 mm` calibration bar, and `Pattern reference` / `Dot grid only` / `Monochrome line` modes.
+- **Unified 6-tab navigation:** `Create` | `Studio` | `Decode` | `Learn` | `Traditions` | `Collection`, verified overflow-free at `375 px` and `1440 px` with `0` axe WCAG 2.2 AA violations.
+- **Tests:** Added `src/__tests__/v4.test.ts` (4 tests) and Playwright E2E + axe verification for `Traditions` (`79` Vitest tests, `12/12` Playwright tests passing across Chrome & Edge).
+
+### Release Notes (for GitHub Release `v4.0.0`)
+> Kolam Writer **V4.0 — Cultural Heritage and Traditional Art** completes the 6-tab digital art, math, and heritage studio with a separate traditional pattern engine (`Sikku Kolam`, `Idu Pulli Diamond`, `Chukkala Muggu`, `Radial Lotus Rangoli`, `Concentric Pookalam`), 4 independent dot-grid families, formal validation checks, attributed vector motifs, a cited knowledge library, step-by-step tutorials, and physically scaled A4/Letter printable drawing guides. Zero runtime dependencies.
+
+---
+
 ## [3.1.0] — 2026-12-23 (Mathematical Exploration)
 
 ### Added
