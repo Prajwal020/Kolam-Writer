@@ -4,7 +4,7 @@
 
 **Live Demo:** [https://prajwal020.github.io/Kolam-Writer/](https://prajwal020.github.io/Kolam-Writer/)
 
-> **Cultural note:** Every drawing produced by Kolam Writer is a **kolam-inspired** algorithmic mirror curve. It draws visual inspiration from South Indian dot-and-loop floor art (*pulli* / *sikku* kolam), without claiming to follow every traditional rule or regional convention.
+> **Cultural note:** **Name Art** (letters to mirrors) is this app’s own modern method — **kolam-inspired name art**, not a traditional practice. Traditional-rule patterns under **Traditions** are **algorithmic interpretations** of documented rules. **Kolam**, **muggu**, **rangoli**, and **pookalam** are distinct traditions, and name encoding does not belong to any of them.
 
 > **Privacy note:** **Share links are not secret.** Your name(s), occasion line, and settings are stored as plain UTF-8 text in the URL `#hash` fragment. Do not put private or sensitive information into a shared link.
 
@@ -20,7 +20,7 @@
 
 ## Use Cases
 
-- **Personalized Keepsakes & Invitations** — Frame any name or pair two names (`A + B = B + A`) in `1:1` square, `4:5` card, or `16:9` wide wallpaper layouts with an optional occasion line.
+- **Personalized Keepsakes & Invitations** — Frame any name or pair two names (`A + B = B + A`) in `1:1`, `4:5`, `9:16`, `16:9`, `A4 Print`, or bounded `Custom` (`320–4000 px`) layouts with optional occasion, sender, and message.
 - **Digital Greeting Sharing** — Share compact `#hash` links storing names, script/UI language, symmetry, border, theme, framing, and occasion — no backend or database required.
 - **Plotter, Craft & Print Exports** — Download standalone **SVG** paths matching the live Canvas curve-for-curve (for plotters, vinyl cutters, laser engraving, or embroidery), **Animated SVGs**, or high-resolution **PNGs** (`1600×1600`, `1440×1800`, `1920×1080`).
 - **Math & CS Education** — Explore prefix-free binary encoding, Unicode NFC normalization, group symmetry (`D₂`, `C₄`, `D₄`), graph cycles, and the `gcd(m, n)` mirror-curve rule inside the interactive sandbox.
@@ -83,7 +83,7 @@
 | 32-char Kannada (`D₂`, one-line) | `22×22` | `44 → 1` | `12.41 ms` | `1.93 ms` | `0.47 ms` | `42.39 ms` |
 | 32+32 Kannada pair (`D₂`) | `31×31` | `63 → 63` | `3.39 ms` | `3.57 ms` | `1.09 ms` | — |
 
-Every typical and worst-case generation/export/hit-test completes under a 16 ms frame budget without Web Workers or extra caches.
+Typical generation, export, and hit-test calls complete under a 16 ms frame budget; the worst-case 32-character Kannada one-line merge timeline measures `42.39 ms` on Node v24.
 
 ---
 
@@ -110,13 +110,17 @@ For Karnataka Rangoli and Kerala Pookalam, **Radial ring spacing** measures the 
 
 ## Cultural Sources & Research Limitations (V4.0)
 
-- **Siromoney, G., Siromoney, R., & Krithivasan, K. (1974).** *"Array grammars and kolam."* *Computer Graphics and Image Processing*, Vol. 3, Issue 1, pp. 63–82.
-- **Gerdes, P. (1997).** *"On mirror curves and Lunda-designs."* *Computers & Graphics*, Vol. 21, No. 3, pp. 371–378.
-- **Gerdes, P. (2000).** *Geometry from Africa: Mathematical and Educational Explorations*, Ch. 4. Mathematical Association of America.
-- **Ascher, M. (2002).** *"The Kolam Tradition."* *American Scientist*, Vol. 90, No. 1, pp. 56–63.
-- **Nagarajan, V. (2018/2019).** *Feeding a Thousand Souls: Women, Ritual, and Ecology in India—An Exploration of the Kōlam.* Oxford University Press (`ISBN 9780195170825` hc / `9780190858070` pb).
+| Citation | Status | Source Checked |
+| --- | --- | --- |
+| **Siromoney, G., Siromoney, R., & Krithivasan, K. (1974).** *"Array grammars and kolam."* *Computer Graphics and Image Processing*, Vol. 3, Issue 1, pp. 63–82. DOI: `10.1016/0146-664X(74)90011-2`. | **VERIFIED** | ScienceDirect identifier / Semantic Scholar / publisher metadata |
+| **Gerdes, P. (1997).** *"On mirror curves and Lunda-designs."* *Computers & Graphics*, Vol. 21, No. 3, pp. 371–378. DOI: `10.1016/S0097-8493(97)00015-0`. | **VERIFIED** *(math model only — Chokwe/Lunda sona, not Tamil kolam)* | ScienceDirect / journal archive metadata |
+| **Gerdes, P. (1999).** *Geometry from Africa: Mathematical and Educational Explorations*, Ch. 4 (*sona* sand drawing tradition & mirror curves). Mathematical Association of America (`ISBN-13: 978-0883857151`, `ISBN-10: 0883857154`). | **CORRECTED** *(was `2000`; now `1999`; math model only, not Tamil kolam)* | MAA / library records (Open Library / Wikipedia / Internet Archive) |
+| **Ascher, M. (2002).** *"The Kolam Tradition."* *American Scientist*, Vol. 90, No. 1 (Jan–Feb 2002), pp. 56–63. | **VERIFIED** | `americanscientist.org` |
+| **Nagarajan, V. (2018; 2019 print copyright in some editions).** *Feeding a Thousand Souls: Women, Ritual, and Ecology in India—An Exploration of the Kōlam.* Oxford University Press (`ISBN 9780195170825` hc / `9780190858070` pb). | **VERIFIED** *(note: `2018` release, `2019` print copyright depending on edition)* | `oup.com` |
+| Tamil terms *"idu pulli"* / *"sandhi pulli"* and *"1–3–5–3–1"* page-level attribution | **UNVERIFIED** | Not checked in full text of Ascher (2002) or Nagarajan (2018); flagged in app |
+| Regional *chukkala muggu* / *muggupudi*, Karnataka doorway *rangoli*, and Kerala *pookalam* construction rules | **UNVERIFIED** | Specific book/paper/archive records not yet cited; flagged in app |
 
-**Limitations:** No direct practitioner interviews or field ethnography were conducted for this project. Every name-encoded drawing is a **kolam-inspired** algorithmic mirror curve, and every regional generator inside `Traditions` is explicitly labeled as an **algorithmic interpretation** rather than culturally authenticated ritual artwork. Tutorial step ordering illustrates algorithmic traversal for practice rather than claiming one universal hand-drawing order. Interface localization currently covers verified English and Kannada (strictly separate from the 5 encoding scripts). Printable guides are scaled for hand drawing on paper; CNC/embroidery tolerances are not guaranteed.
+**Limitations:** No direct practitioner interviews or field ethnography were conducted for this project. **Name Art** (letters to mirrors) is this app’s own modern method — **kolam-inspired name art**, not a traditional practice. Every regional generator inside `Traditions` is explicitly labeled as an **algorithmic interpretation**. **Kolam**, **muggu**, **rangoli**, and **pookalam** are distinct traditions, and name encoding does not belong to any of them. Mirror-curve mathematics cites Gerdes (1997, 1999) strictly as mathematics developed via Chokwe/Lunda *sona* sand drawings, not as Tamil *kolam* cultural history. Tutorial step ordering illustrates algorithmic traversal for practice rather than claiming one universal hand-drawing order. Interface localization currently covers verified English and Kannada (strictly separate from the 5 encoding scripts). Printable guides are scaled for hand drawing on paper; CNC/embroidery tolerances are not guaranteed.
 
 ---
 
@@ -125,7 +129,7 @@ For Karnataka Rangoli and Kerala Pookalam, **Radial ring spacing** measures the 
 - **One-line final patterns are not strictly unique** on very small grids (documented above).
 - **Devanagari NFC expansions:** `U+0958`–`U+095F` decompose into 2 code points under Unicode NFC, so a 30-character string with 3+ such characters exceeds the 32-code-point limit.
 - **`npm audit` (dev-only):** 3 advisories remain in `devDependencies` (`vitest 3.x` via `tinypool` / `@vitest/mocker`). npm reports a **major upgrade** (`vitest@5.1.2`) as the fix, which was intentionally not forced. The app ships **zero runtime npm dependencies**.
-- **No traditional-kolam claim:** All output is **kolam-inspired** algorithmic mirror art.
+- **No traditional-kolam claim:** **Name Art** is **kolam-inspired name art** (not a traditional practice); **Traditions** patterns are **algorithmic interpretations** of documented rules.
 - **Share links are plaintext URL hashes:** Not encrypted or secret.
 
 ---
