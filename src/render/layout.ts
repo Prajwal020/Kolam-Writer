@@ -185,11 +185,11 @@ export function computeLayout(
   const captionFontSize = isWide ? 22 : aspect === '9:16' ? 28 : 25;
   const subCaptionFontSize = isWide ? 11 : 12;
   const messageFontSize = isWide ? 13 : 15;
-  const messageLineHeight = messageFontSize + 5;
+  const messageLineHeight = messageFontSize + 8;
   const senderFontSize = isWide ? 12 : 14;
 
-  const extraMsgHeight = hasMessage ? messageLines.length * messageLineHeight + 8 : 0;
-  const extraSenderHeight = hasSender ? senderFontSize + 8 : 0;
+  const extraMsgHeight = hasMessage ? messageLines.length * messageLineHeight + 18 : 0;
+  const extraSenderHeight = hasSender ? senderFontSize + 16 : 0;
 
   const hasBorder = border !== 'none';
   const outerMargin = hasBorder ? Math.round(minDim * 0.042) : Math.round(minDim * 0.048);
@@ -245,14 +245,14 @@ export function computeLayout(
     const padBottom = isWide ? 18 : 22;
     subCaptionY = height - padBottom;
     if (hasSender) {
-      senderY = subCaptionY - (subCaptionFontSize + 6);
-      captionY = senderY - (senderFontSize + 10);
+      senderY = subCaptionY - (subCaptionFontSize + 10);
+      captionY = senderY - (senderFontSize + 16);
     } else {
       captionY = subCaptionY - (isWide ? 22 : 26);
     }
     if (hasMessage) {
-      messageStartY = captionY - (captionFontSize + 6) - (messageLines.length - 1) * messageLineHeight;
-      occasionY = messageStartY - (occasionFontSize + 10);
+      messageStartY = captionY - (captionFontSize + 12) - (messageLines.length - 1) * messageLineHeight;
+      occasionY = messageStartY - (occasionFontSize + 14);
     } else {
       occasionY = captionY - (isWide ? 26 : 30);
     }
@@ -262,14 +262,14 @@ export function computeLayout(
     cursorY += hasOccasion ? captionFontSize + 8 : captionFontSize + 6;
     captionY = cursorY;
     if (hasMessage) {
-      messageStartY = cursorY + messageLineHeight + 4;
+      messageStartY = cursorY + messageLineHeight + 6;
       cursorY = messageStartY + (messageLines.length - 1) * messageLineHeight;
     }
     if (hasSender) {
-      senderY = cursorY + senderFontSize + 6;
+      senderY = cursorY + senderFontSize + 10;
       cursorY = senderY;
     }
-    subCaptionY = cursorY + subCaptionFontSize + 8;
+    subCaptionY = cursorY + subCaptionFontSize + (hasMessage || hasSender ? 12 : 8);
   }
 
   return {

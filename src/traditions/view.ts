@@ -166,7 +166,7 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
           <svg id="trad-svg" class="studio-svg" role="img" aria-label="Traditional pattern interpretation preview"></svg>
         </div>
 
-        <div class="playback-bar" style="max-width:none;">
+        <div class="trad-tutorial-bar">
           <button type="button" id="trad-tut-prev" class="btn btn-secondary btn-sm">Prev</button>
           <button type="button" id="trad-tut-play" class="btn btn-primary btn-sm">Step Tutorial</button>
           <button type="button" id="trad-tut-next" class="btn btn-secondary btn-sm">Next</button>
@@ -199,7 +199,7 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
 
         <div class="panel-section">
           <span class="section-label">Printable Real-World Drawing Guide</span>
-          <div class="custom-dim-row">
+          <div class="custom-dim-row print-dim-row">
             <label class="field-label" style="font-size:0.78rem;">Paper
               <select id="print-paper" class="text-input text-input-sm">
                 <option value="a4">A4 (210×297 mm)</option>
