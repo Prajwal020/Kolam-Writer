@@ -24,6 +24,7 @@ export interface MaterialStrokeContext {
   readonly material: MaterialId;
   readonly particleDensity: number;
   readonly quality: QualityPreset;
+  readonly useLoopColor?: boolean;
   readonly emphasize: boolean;
   readonly dim: boolean;
   readonly patternSeed: number;
@@ -96,6 +97,7 @@ export function drawMaterialLoop(info: MaterialStrokeContext): void {
     material,
     particleDensity,
     quality,
+    useLoopColor = false,
     emphasize,
     dim,
     patternSeed,
@@ -222,8 +224,12 @@ export function drawMaterialLoop(info: MaterialStrokeContext): void {
   if (material === 'turmeric-kumkum') {
     const kumkum = isDarkSurface ? { r: 214, g: 58, b: 64 } : { r: 158, g: 24, b: 36 };
     const turmeric = isDarkSurface ? { r: 245, g: 186, b: 48 } : { r: 204, g: 132, b: 10 };
-    const primary = loopId % 2 === 0 ? kumkum : turmeric;
-    const secondary = loopId % 2 === 0 ? turmeric : kumkum;
+    const primary = useLoopColor ? rgb : loopId % 2 === 0 ? kumkum : turmeric;
+    const secondary = useLoopColor
+      ? mixRgb(rgb, isDarkSurface ? { r: 255, g: 236, b: 196 } : { r: 92, g: 48, b: 22 }, 0.34)
+      : loopId % 2 === 0
+        ? turmeric
+        : kumkum;
 
     // Soft pigment dust aura
     traceLoopPath(ctx, segments, closed, ox, oy, s);
@@ -301,12 +307,26 @@ export function drawMaterialLoop(info: MaterialStrokeContext): void {
     const minX = ox + first.p0.x * s - 260;
     const minY = oy + first.p0.y * s - 260;
     const foilGrad = ctx.createLinearGradient(minX, minY, minX + 540, minY + 540);
-    foilGrad.addColorStop(0, '#c8922d');
-    foilGrad.addColorStop(0.24, '#f8e09b');
-    foilGrad.addColorStop(0.46, '#c48a28');
-    foilGrad.addColorStop(0.68, '#fff1be');
-    foilGrad.addColorStop(0.88, '#a9701e');
-    foilGrad.addColorStop(1, '#f3d078');
+    if (useLoopColor) {
+      // Metallic anodized foil tinted to each loop's assigned palette color
+      const deep = shiftRgb(rgb, -68);
+      const mid = rgb;
+      const hi = mixRgb(rgb, { r: 255, g: 253, b: 244 }, 0.56);
+      const gleam = mixRgb(rgb, { r: 255, g: 255, b: 250 }, 0.78);
+      foilGrad.addColorStop(0, rgba(deep, 1));
+      foilGrad.addColorStop(0.24, rgba(hi, 1));
+      foilGrad.addColorStop(0.46, rgba(mid, 1));
+      foilGrad.addColorStop(0.68, rgba(gleam, 1));
+      foilGrad.addColorStop(0.88, rgba(shiftRgb(deep, -16), 1));
+      foilGrad.addColorStop(1, rgba(hi, 1));
+    } else {
+      foilGrad.addColorStop(0, '#c8922d');
+      foilGrad.addColorStop(0.24, '#f8e09b');
+      foilGrad.addColorStop(0.46, '#c48a28');
+      foilGrad.addColorStop(0.68, '#fff1be');
+      foilGrad.addColorStop(0.88, '#a9701e');
+      foilGrad.addColorStop(1, '#f3d078');
+    }
 
     // Engraved shadow below the foil bead
     ctx.save();
@@ -319,7 +339,7 @@ export function drawMaterialLoop(info: MaterialStrokeContext): void {
 
     // Warm metallic glow
     traceLoopPath(ctx, segments, closed, ox, oy, s);
-    ctx.strokeStyle = 'rgba(244, 200, 96, 0.22)';
+    ctx.strokeStyle = useLoopColor ? rgba(rgb, 0.26) : 'rgba(244, 200, 96, 0.22)';
     ctx.lineWidth = baseHalo * 1.08;
     ctx.stroke();
 

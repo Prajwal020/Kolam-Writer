@@ -638,4 +638,35 @@ test.describe('Kolam Writer production-hardening E2E', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('regression: Color each loop updates canvas visibly across vector, turmeric-kumkum, and gold-foil', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'Run visual pixel regression on Chrome');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/#n=KAVYA&sym=1');
+    await waitForComplete(page);
+
+    for (const mat of ['vector', 'turmeric-kumkum', 'gold-foil'] as const) {
+      await page.click(`[data-material="${mat}"]`);
+      // Capture OFF state
+      if (await page.locator('#toggle-colorloops').isChecked()) {
+        await page.click('#toggle-colorloops');
+      }
+      await waitForComplete(page);
+      const offShot = await page.locator('#kolam-canvas').screenshot();
+
+      // Toggle ON and verify canvas visibly changes
+      await page.click('#toggle-colorloops');
+      await expect(page.locator('#toggle-colorloops')).toBeChecked();
+      await waitForComplete(page);
+      const onShot = await page.locator('#kolam-canvas').screenshot();
+
+      expect(Buffer.compare(onShot, offShot), `colorLoops had no effect for material ${mat}`).not.toBe(0);
+
+      if (mat === 'turmeric-kumkum' || mat === 'gold-foil') {
+        await page.locator('#kolam-canvas').screenshot({
+          path: join(SHOT_DIR, `fix-colorloops-${mat}.png`),
+        });
+      }
+    }
+  });
 });

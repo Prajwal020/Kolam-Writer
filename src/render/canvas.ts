@@ -296,6 +296,7 @@ export function drawKolamToCanvas(
       material: materialId,
       particleDensity,
       quality,
+      useLoopColor: settings.colorLoops || emphasize,
       emphasize,
       dim,
       patternSeed,
