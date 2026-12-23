@@ -1,10 +1,10 @@
-import type { KolamPattern } from '../core';
+import { resolveV3Settings, type KolamPattern } from '../core';
 import {
-  ASPECT_PRESETS,
   computeLayout,
   drawEmptyPreviewCanvas,
   drawKolamToCanvas,
   findClosestLoop,
+  resolveAspectDimensions,
   type RenderSettings,
 } from '../render';
 import { getUiStrings } from '../ui/i18n';
@@ -22,13 +22,22 @@ export interface CanvasView {
 
 export function createCanvasView(refs: AppRefs, state: AppState): CanvasView {
   function syncAspectClass(): void {
-    refs.canvasFrame.classList.toggle('aspect-4-5', state.share.aspect === '4:5');
-    refs.canvasFrame.classList.toggle('aspect-16-9', state.share.aspect === '16:9');
+    const v3 = resolveV3Settings(state.share);
+    const dims = resolveAspectDimensions(state.share.aspect, v3.customWidth, v3.customHeight);
+    refs.canvasFrame.style.aspectRatio = `${dims.logicalWidth} / ${dims.logicalHeight}`;
+    const isPortrait = dims.logicalHeight > dims.logicalWidth * 1.1;
+    const isTall = dims.logicalHeight > dims.logicalWidth * 1.5;
+    const isWide = dims.logicalWidth > dims.logicalHeight * 1.3;
+    refs.canvasFrame.classList.toggle('aspect-4-5', state.share.aspect === '4:5' || (isPortrait && !isTall));
+    refs.canvasFrame.classList.toggle('aspect-9-16', state.share.aspect === '9:16' || isTall);
+    refs.canvasFrame.classList.toggle('aspect-16-9', state.share.aspect === '16:9' || isWide);
   }
 
   function resizeCanvas(): void {
-    const dims = ASPECT_PRESETS[state.share.aspect];
+    const v3 = resolveV3Settings(state.share);
+    const dims = resolveAspectDimensions(state.share.aspect, v3.customWidth, v3.customHeight);
     const rect = refs.canvasFrame.getBoundingClientRect();
+    if (rect.width <= 0) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.max(240, Math.round(rect.width * dpr));
     const targetH = Math.max(180, Math.round((targetW * dims.logicalHeight) / dims.logicalWidth));
@@ -39,6 +48,7 @@ export function createCanvasView(refs: AppRefs, state: AppState): CanvasView {
   }
 
   function getRenderSettings(overrides?: Partial<RenderSettings>): RenderSettings {
+    const v3 = resolveV3Settings(state.share);
     return {
       border: state.share.border,
       theme: state.share.theme,
@@ -49,6 +59,17 @@ export function createCanvasView(refs: AppRefs, state: AppState): CanvasView {
       showMirrors: state.share.showMirrors,
       showCaption: state.share.showCaption,
       highlightedLoopId: getActiveLoopHighlight(state),
+      material: v3.material,
+      surface: v3.surface,
+      particleDensity: v3.particleDensity,
+      quality: v3.quality,
+      animationStyle: v3.animationStyle,
+      captionPosition: v3.captionPosition,
+      typography: v3.typography,
+      sender: v3.sender,
+      message: v3.message,
+      customWidth: v3.customWidth,
+      customHeight: v3.customHeight,
       ...overrides,
     };
   }
@@ -125,9 +146,16 @@ export function createCanvasView(refs: AppRefs, state: AppState): CanvasView {
       refs.mergeStatus.hidden = true;
       refs.mergeToggleBtn.textContent = t.watchMerge;
     } else {
+      const v3 = resolveV3Settings(state.share);
       drawEmptyPreviewCanvas(
         refs.ctx,
-        { border: state.share.border, theme: state.share.theme, aspect: state.share.aspect },
+        {
+          border: state.share.border,
+          theme: state.share.theme,
+          aspect: state.share.aspect,
+          surface: v3.surface,
+          quality: v3.quality,
+        },
         refs.canvas.width,
         refs.canvas.height,
         state.emptyPulse,
@@ -153,12 +181,21 @@ export function createCanvasView(refs: AppRefs, state: AppState): CanvasView {
     const pattern = state.currentPattern;
     if (!pattern || state.mergeMode || state.progress < 0.99) return null;
     const rect = refs.canvas.getBoundingClientRect();
+    const v3 = resolveV3Settings(state.share);
     const layout = computeLayout(
       pattern,
       state.share.border,
       state.share.showCaption,
       state.share.aspect,
       state.share.occasion,
+      {
+        captionPosition: v3.captionPosition,
+        typography: v3.typography,
+        sender: v3.sender,
+        message: v3.message,
+        customWidth: v3.customWidth,
+        customHeight: v3.customHeight,
+      },
     );
     const lx = ((clientX - rect.left) / rect.width) * layout.width;
     const ly = ((clientY - rect.top) / rect.height) * layout.height;

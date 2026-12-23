@@ -13,11 +13,19 @@ export interface Animator {
   readonly destroy: () => void;
 }
 
-export function createAnimator(state: AppState, renderFrame: () => void): Animator {
+export function createAnimator(
+  state: AppState,
+  renderFrame: () => void,
+  onPlaybackChange?: (playing: boolean) => void,
+): Animator {
   let rafId: number | null = null;
   let lastFrameTime = 0;
   // Monotonic generation token guarantees stale rAF callbacks can never mutate a new pattern.
   let runToken = 0;
+
+  function notifyPlaying(active: boolean): void {
+    onPlaybackChange?.(active);
+  }
 
   function cancelFrameOnly(): void {
     if (rafId !== null) {
@@ -29,6 +37,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
   function stop(): void {
     runToken++;
     cancelFrameOnly();
+    notifyPlaying(false);
   }
 
   function shouldRunInBackground(): boolean {
@@ -130,6 +139,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     if (fromStart || state.progress >= 1) state.progress = 0;
     state.isPlaying = true;
     lastFrameTime = 0;
+    notifyPlaying(true);
     renderFrame();
     scheduleNext(runToken);
   }
@@ -141,6 +151,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     state.progress = 0;
     state.isPlaying = true;
     lastFrameTime = 0;
+    notifyPlaying(true);
     renderFrame();
     scheduleNext(runToken);
   }

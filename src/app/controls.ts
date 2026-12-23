@@ -1,19 +1,44 @@
 import {
+  clamp,
   decodeShareHash,
   encodeShareHash,
   generateCombinedKolam,
   generateKolam,
+  MAX_CUSTOM_DIM,
+  MIN_CUSTOM_DIM,
+  resolveV3Settings,
   stripZeroWidthJoiners,
+  type AnimationStyle,
   type AspectPreset,
   type BorderStyle,
+  type CaptionPosition,
+  type ExportScope,
+  type MaterialId,
+  type QualityPreset,
+  type ShareState,
+  type SoundPreset,
+  type SurfaceId,
   type SymmetryMode,
   type ThemeId,
+  type TypographyId,
   type UiLang,
 } from '../core';
-import { downloadAnimatedSvg, downloadPng, downloadSvg, downloadWebm } from '../render';
+import {
+  downloadAnimatedSvg,
+  downloadPdf,
+  downloadPng,
+  downloadSvg,
+  downloadWebm,
+  getMaterial,
+  type ResolutionPreset,
+} from '../render';
+import { saveCreation } from '../collection/storage';
+import type { CollectionViewHandle } from '../collection/view';
+import type { PresentationHandle } from '../presentation/presenter';
 import type { HowItWorksHandle } from '../ui/howItWorks';
 import { getUiStrings } from '../ui/i18n';
 import type { Animator } from './animator';
+import type { SoundController } from './audio';
 import type { CanvasView } from './canvasInteraction';
 import {
   applyThemeToRoot,
@@ -29,16 +54,49 @@ export interface ControlsDeps {
   readonly canvasView: CanvasView;
   readonly animator: Animator;
   readonly drawer: HowItWorksHandle;
+  readonly sound: SoundController;
+  readonly presenter: PresentationHandle;
+  readonly collection: CollectionViewHandle;
   readonly canRecordWebm: boolean;
 }
 
 export function bindAppControls(deps: ControlsDeps): {
   readonly syncControls: () => void;
   readonly regenerate: (shouldAnimate: boolean) => void;
+  readonly showToast: (msg: string, durationMs?: number) => void;
+  readonly openFromShare: (next: ShareState, openPresent: boolean) => void;
 } {
-  const { state, refs, canvasView, animator, drawer, canRecordWebm } = deps;
+  const { state, refs, canvasView, animator, drawer, sound, presenter, collection, canRecordWebm } = deps;
   const scheduleHashSync = createHashSyncer();
   let toastTimer: number | null = null;
+  let activeView: 'create' | 'collection' = 'create';
+
+  function setActiveView(view: 'create' | 'collection'): void {
+    activeView = view;
+    const isCreate = view === 'create';
+    refs.workspaceMain.hidden = !isCreate;
+    collection.element.hidden = isCreate;
+    refs.navCreateBtn.classList.toggle('is-active', isCreate);
+    refs.navCollectionBtn.classList.toggle('is-active', !isCreate);
+    if (isCreate) {
+      refs.navCreateBtn.setAttribute('aria-current', 'page');
+      refs.navCollectionBtn.removeAttribute('aria-current');
+      canvasView.renderFrame();
+    } else {
+      refs.navCollectionBtn.setAttribute('aria-current', 'page');
+      refs.navCreateBtn.removeAttribute('aria-current');
+      collection.refresh();
+    }
+  }
+
+  function updateMaterialNote(): void {
+    const v3 = resolveV3Settings(state.share);
+    const mat = getMaterial(v3.material);
+    refs.materialNote.textContent =
+      mat.svgFidelity === 'exact'
+        ? `${mat.description}`
+        : `${mat.description} Raster texture appears in Canvas/PNG/PDF; SVG exports crisp vector lines.`;
+  }
 
   function setText(id: string, text: string): void {
     const el = document.getElementById(id);
@@ -149,6 +207,7 @@ export function bindAppControls(deps: ControlsDeps): {
   }
 
   function syncControls(): void {
+    const v3 = resolveV3Settings(state.share);
     applyThemeToRoot(state.share.theme);
     applyLanguage(state.share.lang);
 
@@ -165,6 +224,13 @@ export function bindAppControls(deps: ControlsDeps): {
     refs.pairAInput.value = state.share.name;
     refs.pairBInput.value = state.share.partnerName;
     refs.occasionInput.value = state.share.occasion;
+    refs.senderInput.value = v3.sender;
+    refs.messageInput.value = v3.message;
+    refs.customDimRow.hidden = state.share.aspect !== 'custom';
+    refs.customWidthInput.value = String(v3.customWidth);
+    refs.customHeightInput.value = String(v3.customHeight);
+    refs.particleDensitySlider.value = String(Math.round(v3.particleDensity * 100));
+    refs.particleDensityLabel.textContent = `${Math.round(v3.particleDensity * 100)}%`;
 
     refs.toggleOneLine.checked = state.share.oneLine;
     refs.toggleColorLoops.checked = state.share.colorLoops;
@@ -197,7 +263,43 @@ export function bindAppControls(deps: ControlsDeps): {
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     }
+    for (const btn of refs.materialButtons) {
+      const active = btn.dataset.material === v3.material;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.surfaceButtons) {
+      const active = btn.dataset.surface === v3.surface;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.qualityButtons) {
+      const active = btn.dataset.quality === v3.quality;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.animStyleButtons) {
+      const active = btn.dataset.animstyle === v3.animationStyle;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.captionPosButtons) {
+      const active = btn.dataset.captionpos === v3.captionPosition;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.typographyButtons) {
+      const active = btn.dataset.typography === v3.typography;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of refs.soundButtons) {
+      const active = btn.dataset.sound === v3.soundPreset;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
 
+    updateMaterialNote();
     renderSampleChips();
     canvasView.syncAspectClass();
   }
@@ -241,6 +343,11 @@ export function bindAppControls(deps: ControlsDeps): {
     refs.downloadSvgBtn.disabled = !hasPattern;
     refs.downloadAnimSvgBtn.disabled = !hasPattern;
     refs.downloadPngBtn.disabled = !hasPattern;
+    refs.downloadTransparentBtn.disabled = !hasPattern;
+    refs.downloadPdfBtn.disabled = !hasPattern;
+    refs.saveCollectionBtn.disabled = !hasPattern;
+    refs.copyPresentLinkBtn.disabled = !hasPattern;
+    refs.presentBtn.disabled = !hasPattern;
     refs.downloadWebmBtn.disabled = !hasPattern || !canRecordWebm;
     if (!canRecordWebm) {
       refs.downloadWebmBtn.title = 'WebM recording requires MediaRecorder & canvas.captureStream support.';
@@ -387,6 +494,18 @@ export function bindAppControls(deps: ControlsDeps): {
   }
 
   // Wire event listeners
+  refs.navCreateBtn.addEventListener('click', () => setActiveView('create'));
+  refs.navCollectionBtn.addEventListener('click', () => setActiveView('collection'));
+
+  refs.presentBtn.addEventListener('click', () => {
+    if (!state.currentPattern) return;
+    animator.stop();
+    state.isPlaying = false;
+    state.progress = 1;
+    canvasView.renderFrame();
+    presenter.open(state.currentPattern, { ...state.share, presentMode: true }, refs.presentBtn);
+  });
+
   refs.openHowBtn.addEventListener('click', () =>
     drawer.open(state.currentPattern, state.share.lang, refs.openHowBtn),
   );
@@ -462,6 +581,142 @@ export function bindAppControls(deps: ControlsDeps): {
     state.share = { ...state.share, occasion: refs.occasionInput.value };
     canvasView.renderFrame();
     scheduleHashSync(state.share);
+  });
+
+  refs.senderInput.addEventListener('input', () => {
+    state.share = { ...state.share, sender: refs.senderInput.value };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+
+  refs.messageInput.addEventListener('input', () => {
+    state.share = { ...state.share, message: refs.messageInput.value };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+
+  const applyCustomDims = (): void => {
+    const cw = clamp(Math.round(Number(refs.customWidthInput.value) || 1200), MIN_CUSTOM_DIM, MAX_CUSTOM_DIM);
+    const ch = clamp(Math.round(Number(refs.customHeightInput.value) || 1200), MIN_CUSTOM_DIM, MAX_CUSTOM_DIM);
+    state.share = { ...state.share, customWidth: cw, customHeight: ch };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  };
+  refs.customWidthInput.addEventListener('change', applyCustomDims);
+  refs.customHeightInput.addEventListener('change', applyCustomDims);
+
+  for (const btn of refs.materialButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.material as MaterialId;
+      state.share = { ...state.share, material: next };
+      for (const b of refs.materialButtons) {
+        const active = b.dataset.material === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      updateMaterialNote();
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  for (const btn of refs.surfaceButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.surface as SurfaceId;
+      state.share = { ...state.share, surface: next };
+      for (const b of refs.surfaceButtons) {
+        const active = b.dataset.surface === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  refs.particleDensitySlider.addEventListener('input', () => {
+    const val = Math.round(Number(refs.particleDensitySlider.value));
+    refs.particleDensityLabel.textContent = `${val}%`;
+    state.share = { ...state.share, particleDensity: val / 100 };
+    canvasView.renderFrame();
+    scheduleHashSync(state.share);
+  });
+
+  for (const btn of refs.qualityButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.quality as QualityPreset;
+      state.share = { ...state.share, quality: next };
+      for (const b of refs.qualityButtons) {
+        const active = b.dataset.quality === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  for (const btn of refs.animStyleButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.animstyle as AnimationStyle;
+      state.share = { ...state.share, animationStyle: next };
+      for (const b of refs.animStyleButtons) {
+        const active = b.dataset.animstyle === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      scheduleHashSync(state.share);
+      if (state.currentPattern && !prefersReducedMotion()) animator.replay();
+    });
+  }
+
+  for (const btn of refs.captionPosButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.captionpos as CaptionPosition;
+      const showCaption = next !== 'none';
+      state.share = { ...state.share, captionPosition: next, showCaption };
+      refs.toggleCaption.checked = showCaption;
+      for (const b of refs.captionPosButtons) {
+        const active = b.dataset.captionpos === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  for (const btn of refs.typographyButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.typography as TypographyId;
+      state.share = { ...state.share, typography: next };
+      for (const b of refs.typographyButtons) {
+        const active = b.dataset.typography === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      canvasView.renderFrame();
+      scheduleHashSync(state.share);
+    });
+  }
+
+  for (const btn of refs.soundButtons) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.sound as SoundPreset;
+      state.share = { ...state.share, soundPreset: next };
+      sound.setPreset(next);
+      sound.setPlaying(state.isPlaying, state.share.speed);
+      for (const b of refs.soundButtons) {
+        const active = b.dataset.sound === next;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      scheduleHashSync(state.share);
+    });
+  }
+
+  refs.soundVolumeSlider.addEventListener('input', () => {
+    sound.setVolume(Number(refs.soundVolumeSlider.value) / 100);
   });
 
   refs.swapBtn.addEventListener('click', () => {
@@ -544,6 +799,7 @@ export function bindAppControls(deps: ControlsDeps): {
     btn.addEventListener('click', () => {
       const next = btn.dataset.aspect as AspectPreset;
       state.share = { ...state.share, aspect: next };
+      refs.customDimRow.hidden = next !== 'custom';
       for (const b of refs.aspectButtons) {
         const active = b.dataset.aspect === next;
         b.classList.toggle('is-active', active);
@@ -581,9 +837,41 @@ export function bindAppControls(deps: ControlsDeps): {
     }
   });
 
+  refs.saveCollectionBtn.addEventListener('click', () => {
+    if (!state.currentPattern) return;
+    const saved = saveCreation(state.share);
+    if (saved.ok) {
+      showToast(`Saved "${saved.data.title}" to Collection.`);
+      collection.refresh();
+    } else {
+      showToast(saved.error, 4500);
+    }
+  });
+
+  refs.copyPresentLinkBtn.addEventListener('click', async () => {
+    const hash = encodeShareHash({ ...state.share, presentMode: true });
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}#${hash}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Presentation link copied!');
+    } catch {
+      window.history.replaceState(null, '', `#${hash}`);
+      showToast('Copy failed — presentation link updated in address bar.');
+    }
+  });
+
+  const getExportOpts = (): { scope: ExportScope; resolution: ResolutionPreset } => ({
+    scope: (refs.exportScopeSelect.value as ExportScope) || 'full',
+    resolution: (refs.exportResSelect.value as ResolutionPreset) || 'standard',
+  });
+
   refs.downloadSvgBtn.addEventListener('click', () => {
     if (!state.currentPattern) return;
-    downloadSvg(state.currentPattern, canvasView.getRenderSettings({ highlightedLoopId: null }));
+    downloadSvg(
+      state.currentPattern,
+      canvasView.getRenderSettings({ highlightedLoopId: null }),
+      getExportOpts(),
+    );
     showToast('SVG downloaded.');
   });
 
@@ -593,6 +881,7 @@ export function bindAppControls(deps: ControlsDeps): {
       state.currentPattern,
       canvasView.getRenderSettings({ highlightedLoopId: null }),
       state.share.speed,
+      getExportOpts(),
     );
     showToast('Animated SVG downloaded.');
   });
@@ -604,12 +893,47 @@ export function bindAppControls(deps: ControlsDeps): {
       const dims = await downloadPng(
         state.currentPattern,
         canvasView.getRenderSettings({ highlightedLoopId: null }),
+        getExportOpts(),
       );
       showToast(`PNG downloaded (${dims.width}×${dims.height}).`);
     } catch {
       showToast('PNG export failed in this browser.');
     } finally {
       refs.downloadPngBtn.disabled = !state.currentPattern;
+    }
+  });
+
+  refs.downloadTransparentBtn.addEventListener('click', async () => {
+    if (!state.currentPattern) return;
+    refs.downloadTransparentBtn.disabled = true;
+    try {
+      const dims = await downloadPng(
+        state.currentPattern,
+        canvasView.getRenderSettings({ highlightedLoopId: null }),
+        { scope: 'transparent', resolution: getExportOpts().resolution },
+      );
+      showToast(`Transparent PNG downloaded (${dims.width}×${dims.height}).`);
+    } catch {
+      showToast('Transparent PNG export failed.');
+    } finally {
+      refs.downloadTransparentBtn.disabled = !state.currentPattern;
+    }
+  });
+
+  refs.downloadPdfBtn.addEventListener('click', async () => {
+    if (!state.currentPattern) return;
+    refs.downloadPdfBtn.disabled = true;
+    try {
+      const dims = await downloadPdf(
+        state.currentPattern,
+        canvasView.getRenderSettings({ highlightedLoopId: null }),
+        { scope: getExportOpts().scope, resolution: 'print' },
+      );
+      showToast(`Print PDF downloaded (${dims.width}×${dims.height} px).`);
+    } catch {
+      showToast('PDF export failed in this browser.');
+    } finally {
+      refs.downloadPdfBtn.disabled = !state.currentPattern;
     }
   });
 
@@ -636,7 +960,7 @@ export function bindAppControls(deps: ControlsDeps): {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (drawer.isOpen()) return;
+    if (drawer.isOpen() || presenter.isOpen() || activeView !== 'create') return;
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName;
     if (
@@ -657,11 +981,23 @@ export function bindAppControls(deps: ControlsDeps): {
     }
   });
 
-  window.addEventListener('hashchange', () => {
-    state.share = decodeShareHash(window.location.hash);
+  function openFromShare(next: ShareState, openPresent: boolean): void {
+    state.share = { ...next, presentMode: openPresent };
+    setActiveView('create');
     syncControls();
-    regenerate(true);
+    regenerate(!openPresent);
+    if (openPresent && state.currentPattern) {
+      state.progress = 1;
+      canvasView.renderFrame();
+      presenter.open(state.currentPattern, state.share);
+    }
+  }
+
+  window.addEventListener('hashchange', () => {
+    const next = decodeShareHash(window.location.hash);
+    if (presenter.isOpen() && !next.presentMode) presenter.close();
+    openFromShare(next, Boolean(next.presentMode));
   });
 
-  return { syncControls, regenerate };
+  return { syncControls, regenerate, showToast, openFromShare };
 }
