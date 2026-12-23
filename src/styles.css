@@ -14,8 +14,8 @@
   --shadow-soft: 0 18px 46px -20px rgba(34, 15, 10, 0.28);
   --shadow-card: 0 6px 24px -14px rgba(34, 15, 10, 0.16);
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-sans: 'DM Sans', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
-  --font-kannada: 'Noto Sans Kannada', 'DM Sans', system-ui, sans-serif;
+  --font-sans: 'DM Sans', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+  --font-kannada: 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'DM Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -145,12 +145,122 @@ select {
   background: var(--floor-bg);
   box-shadow: var(--shadow-soft);
   border: 1px solid var(--ui-border);
+  transition: max-width 220ms ease;
+}
+
+.canvas-frame.aspect-4-5 {
+  aspect-ratio: 4 / 5;
+  max-width: 540px;
+}
+
+.canvas-frame.aspect-16-9 {
+  aspect-ratio: 16 / 9;
+  max-width: 100%;
 }
 
 .kolam-canvas {
   display: block;
   width: 100%;
   height: 100%;
+  cursor: pointer;
+}
+
+.loop-tooltip {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(18, 12, 10, 0.8);
+  color: #fff6e6;
+  font-size: 0.76rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  border: 1px solid rgba(255, 244, 223, 0.24);
+}
+
+.loop-tooltip[hidden] {
+  display: none;
+}
+
+.merge-bar {
+  max-width: 660px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+}
+
+.merge-bar[hidden] {
+  display: none;
+}
+
+.merge-status {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--ui-accent);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-accent) 11%, var(--ui-surface));
+}
+
+.merge-status[hidden] {
+  display: none;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  border-radius: 10px;
+  padding: 2px;
+  background: var(--ui-surface-alt);
+  border: 1px solid var(--ui-border);
+}
+
+.lang-btn {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-family: var(--font-kannada);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ui-muted);
+}
+
+.lang-btn.is-active {
+  background: var(--ui-accent);
+  color: var(--ui-accent-text);
+}
+
+.segmented-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.segmented-5 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+@media (min-width: 520px) {
+  .segmented-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .segmented-5 {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.seg-btn-compact {
+  padding: 7px 6px;
+  font-size: 0.76rem;
 }
 
 .empty-overlay {

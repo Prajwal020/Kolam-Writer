@@ -53,29 +53,56 @@ function shapeToSvgElement(shape: BorderShape): string {
   return `    <rect x="${fmt(shape.x)}" y="${fmt(shape.y)}" width="${fmt(shape.width)}" height="${fmt(shape.height)}"${rx} ${attrs.join(' ')} />`;
 }
 
+export interface SvgExportOptions {
+  /** Embed self-drawing CSS stroke animation with prefers-reduced-motion support. */
+  readonly animated?: boolean;
+  /** Total stroke draw duration in seconds for animated SVGs (defaults to 4.5s). */
+  readonly durationSec?: number;
+}
+
+const FONT_STACK =
+  "'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Cormorant Garamond', Georgia, serif";
+
 /**
  * Pure standalone SVG generator consuming the exact same LayoutPlan, border shapes,
  * theme palette, and cubic Bézier loop geometry as the live Canvas renderer.
  */
-export function renderPatternSvg(pattern: KolamPattern, settings: RenderSettings): string {
-  const layout = computeLayout(pattern, settings.border, settings.showCaption);
+export function renderPatternSvg(
+  pattern: KolamPattern,
+  settings: RenderSettings,
+  options: SvgExportOptions = {},
+): string {
+  const layout = computeLayout(
+    pattern,
+    settings.border,
+    settings.showCaption,
+    settings.aspect ?? '1:1',
+    settings.occasion ?? '',
+  );
   const theme = getTheme(settings.theme);
   const { x: ox, y: oy } = layout.patternRect;
   const s = layout.scale;
+  const animated = options.animated === true;
+  const totalDur = Math.max(1.2, Math.min(12, options.durationSec ?? 4.5));
 
   const lines: string[] = [];
   lines.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" role="img" aria-label="${escapeXml(`Kolam-inspired pattern for ${pattern.normalizedName}`)}">`,
   );
   lines.push(`  <title>${escapeXml(`Kolam Writer — ${pattern.normalizedName}`)}</title>`);
-  lines.push(
-    `  <desc>${escapeXml(formatSubtitle(pattern))}</desc>`,
-  );
+  lines.push(`  <desc>${escapeXml(formatSubtitle(pattern))}</desc>`);
   lines.push('  <defs>');
   lines.push('    <radialGradient id="kw-floor" cx="50%" cy="44%" r="72%">');
   lines.push(`      <stop offset="0%" stop-color="${theme.floorBgInner}" />`);
   lines.push(`      <stop offset="100%" stop-color="${theme.floorBg}" />`);
   lines.push('    </radialGradient>');
+  if (animated) {
+    lines.push('    <style>');
+    lines.push('      @keyframes kw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }');
+    lines.push('      .kw-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: kw-draw; animation-timing-function: linear; animation-fill-mode: forwards; }');
+    lines.push('      @media (prefers-reduced-motion: reduce) { .kw-stroke { animation: none !important; stroke-dashoffset: 0 !important; } }');
+    lines.push('    </style>');
+  }
   lines.push('  </defs>');
   lines.push(`  <rect width="${layout.width}" height="${layout.height}" fill="url(#kw-floor)" />`);
 
@@ -123,6 +150,9 @@ export function renderPatternSvg(pattern: KolamPattern, settings: RenderSettings
 
   // Curve loops (halo + crisp stroke, identical Bézier control points to Canvas)
   lines.push('  <g id="kw-curves" fill="none" stroke-linecap="round" stroke-linejoin="round">');
+  const totalLen = Math.max(1e-6, pattern.geometry.totalLength);
+  let elapsed = 0;
+
   for (const loop of pattern.geometry.loops) {
     const d = loopSegmentsToSvgPath(loop.segments, s, ox, oy, true);
     const strokeColor = settings.colorLoops
@@ -130,20 +160,31 @@ export function renderPatternSvg(pattern: KolamPattern, settings: RenderSettings
       : theme.stroke;
     const haloColor = settings.colorLoops ? `${strokeColor}33` : theme.strokeHalo;
 
+    const loopDur = Math.max(0.18, (loop.totalLength / totalLen) * totalDur);
+    const animAttrs = animated
+      ? ` pathLength="1" class="kw-stroke" style="animation-duration:${loopDur.toFixed(3)}s;animation-delay:${elapsed.toFixed(3)}s"`
+      : '';
+    elapsed += loopDur;
+
     lines.push(
-      `    <path d="${d}" stroke="${haloColor}" stroke-width="${fmt(layout.haloWidth)}" />`,
+      `    <path d="${d}" stroke="${haloColor}" stroke-width="${fmt(layout.haloWidth)}"${animAttrs} />`,
     );
     lines.push(
-      `    <path d="${d}" stroke="${strokeColor}" stroke-width="${fmt(layout.strokeWidth)}" />`,
+      `    <path d="${d}" stroke="${strokeColor}" stroke-width="${fmt(layout.strokeWidth)}"${animAttrs} />`,
     );
   }
   lines.push('  </g>');
 
-  // Optional caption
+  // Optional occasion line & caption
   if (layout.showCaption) {
     lines.push('  <g id="kw-caption" text-anchor="middle">');
+    if (layout.occasionText) {
+      lines.push(
+        `    <text x="${layout.width / 2}" y="${layout.occasionY}" fill="${theme.borderSecondary}" font-family="${FONT_STACK}" font-size="${layout.occasionFontSize}" font-weight="600">${escapeXml(layout.occasionText)}</text>`,
+      );
+    }
     lines.push(
-      `    <text x="${layout.width / 2}" y="${layout.captionY}" fill="${theme.caption}" font-family="'Noto Sans Kannada', 'Cormorant Garamond', Georgia, serif" font-size="${layout.captionFontSize}" font-weight="600">${escapeXml(pattern.normalizedName)}</text>`,
+      `    <text x="${layout.width / 2}" y="${layout.captionY}" fill="${theme.caption}" font-family="${FONT_STACK}" font-size="${layout.captionFontSize}" font-weight="600">${escapeXml(pattern.normalizedName)}</text>`,
     );
     lines.push(
       `    <text x="${layout.width / 2}" y="${layout.subCaptionY}" fill="${theme.captionMuted}" font-family="'DM Sans', system-ui, -apple-system, sans-serif" font-size="${layout.subCaptionFontSize}" font-weight="500">${escapeXml(formatSubtitle(pattern))}</text>`,
@@ -153,4 +194,15 @@ export function renderPatternSvg(pattern: KolamPattern, settings: RenderSettings
 
   lines.push('</svg>');
   return lines.join('\n');
+}
+
+/**
+ * Convenience wrapper returning a self-animating standalone SVG document.
+ */
+export function renderAnimatedPatternSvg(
+  pattern: KolamPattern,
+  settings: RenderSettings,
+  durationSec = 4.5,
+): string {
+  return renderPatternSvg(pattern, settings, { animated: true, durationSec });
 }

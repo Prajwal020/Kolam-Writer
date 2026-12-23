@@ -1,4 +1,4 @@
-import type { BorderStyle, KolamPattern, ThemeId } from '../core/types';
+import type { AspectPreset, BorderStyle, KolamPattern, ThemeId } from '../core/types';
 import { sliceLoopsByProgress } from './bezier';
 import { buildBorderShapes, type BorderShape } from './borders';
 import { computeLayout, type LayoutPlan } from './layout';
@@ -7,20 +7,30 @@ import { getTheme, type ThemePalette } from './themes';
 export interface RenderSettings {
   readonly border: BorderStyle;
   readonly theme: ThemeId;
+  readonly aspect?: AspectPreset;
+  readonly occasion?: string;
   readonly colorLoops: boolean;
   readonly showDots: boolean;
   readonly showMirrors: boolean;
   readonly showCaption: boolean;
+  /** Optional loop index to emphasize while dimming other loops (hover/click inspection). */
+  readonly highlightedLoopId?: number | null;
+  /** Optional pulse phase [0, 1] highlighting freshly flipped one-line bridge sites. */
+  readonly mergeHighlightPulse?: number | null;
 }
 
 export function formatSubtitle(pattern: KolamPattern): string {
-  const symLabel = pattern.isFourFoldSymmetric
-    ? '4-fold symmetric'
-    : pattern.symmetryFlags.horizontal ||
-        pattern.symmetryFlags.vertical ||
-        pattern.symmetryFlags.rotational180
-      ? '2-fold symmetric'
-      : 'asymmetric';
+  const symLabel = pattern.symmetryFlags.eightFold
+    ? '8-fold mandala'
+    : pattern.symmetryFlags.rotational90
+      ? '4-fold rotational'
+      : pattern.isFourFoldSymmetric
+        ? '4-fold symmetric'
+        : pattern.symmetryFlags.horizontal ||
+            pattern.symmetryFlags.vertical ||
+            pattern.symmetryFlags.rotational180
+          ? '2-fold symmetric'
+          : 'asymmetric';
   const loopLabel = pattern.loopCount === 1 ? '1 loop' : `${pattern.loopCount} loops`;
   return `kolam-inspired · ${pattern.rows}×${pattern.cols} · ${loopLabel} · ${symLabel}`;
 }
@@ -122,17 +132,16 @@ function drawFloorBackground(
   const grad = ctx.createRadialGradient(
     layout.width * 0.5,
     layout.height * 0.44,
-    layout.width * 0.08,
+    Math.min(layout.width, layout.height) * 0.08,
     layout.width * 0.5,
     layout.height * 0.5,
-    layout.width * 0.72,
+    Math.max(layout.width, layout.height) * 0.72,
   );
   grad.addColorStop(0, theme.floorBgInner);
   grad.addColorStop(1, theme.floorBg);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, layout.width, layout.height);
 
-  // Subtle deterministic floor texture specks (matches calm hand-swept kaavi/slate feel).
   ctx.save();
   ctx.fillStyle = theme.floorGrain;
   let seed = 0x5f3759df;
@@ -161,7 +170,9 @@ export function drawKolamToCanvas(
   pixelWidth: number,
   pixelHeight: number,
 ): LayoutPlan {
-  const layout = computeLayout(pattern, settings.border, settings.showCaption);
+  const aspect = settings.aspect ?? '1:1';
+  const occasion = settings.occasion ?? '';
+  const layout = computeLayout(pattern, settings.border, settings.showCaption, aspect, occasion);
   const theme = getTheme(settings.theme);
 
   ctx.save();
@@ -171,9 +182,7 @@ export function drawKolamToCanvas(
 
   drawFloorBackground(ctx, layout, theme);
 
-  // Border artwork
-  const borderShapes = buildBorderShapes(settings.border, layout, theme);
-  for (const shape of borderShapes) {
+  for (const shape of buildBorderShapes(settings.border, layout, theme)) {
     drawBorderShape(ctx, shape);
   }
 
@@ -181,24 +190,41 @@ export function drawKolamToCanvas(
   const s = layout.scale;
 
   // Optional internal mirror guides and one-line flipped bridge indicators
-  if (settings.showMirrors) {
+  if (settings.showMirrors || settings.mergeHighlightPulse != null) {
     ctx.save();
     ctx.lineCap = 'round';
     for (const m of pattern.geometry.mirrors) {
-      if (!m.active && !m.flippedForOneLine) continue;
-      ctx.beginPath();
-      ctx.moveTo(ox + m.x1 * s, oy + m.y1 * s);
-      ctx.lineTo(ox + m.x2 * s, oy + m.y2 * s);
-      if (m.flippedForOneLine) {
-        ctx.strokeStyle = theme.mirrorFlip;
-        ctx.lineWidth = layout.mirrorWidth * 1.65;
-        ctx.setLineDash([]);
-      } else {
+      if (settings.showMirrors && m.active && !m.flippedForOneLine) {
+        ctx.beginPath();
+        ctx.moveTo(ox + m.x1 * s, oy + m.y1 * s);
+        ctx.lineTo(ox + m.x2 * s, oy + m.y2 * s);
         ctx.strokeStyle = theme.mirrorActive;
         ctx.lineWidth = layout.mirrorWidth;
         ctx.setLineDash([layout.mirrorWidth * 1.8, layout.mirrorWidth * 1.6]);
+        ctx.stroke();
       }
-      ctx.stroke();
+      if (m.flippedForOneLine) {
+        const pulse = settings.mergeHighlightPulse ?? null;
+        if (pulse !== null) {
+          const cx = ox + ((m.x1 + m.x2) / 2) * s;
+          const cy = oy + ((m.y1 + m.y2) / 2) * s;
+          const rad = layout.strokeWidth * (1.8 + pulse * 2.2);
+          ctx.setLineDash([]);
+          ctx.fillStyle = `${theme.mirrorFlip}${Math.round((1 - pulse * 0.6) * 88)
+            .toString(16)
+            .padStart(2, '0')}`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.moveTo(ox + m.x1 * s, oy + m.y1 * s);
+        ctx.lineTo(ox + m.x2 * s, oy + m.y2 * s);
+        ctx.strokeStyle = theme.mirrorFlip;
+        ctx.lineWidth = layout.mirrorWidth * (pulse !== null ? 2.2 : 1.65);
+        ctx.setLineDash([]);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -221,14 +247,15 @@ export function drawKolamToCanvas(
     pattern.geometry.totalLength,
     progress,
   );
+  const highlighted = settings.highlightedLoopId ?? null;
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  for (const loop of sliced.loops) {
-    if (loop.segments.length === 0) continue;
-    const strokeColor = settings.colorLoops
+  const drawSingleLoop = (loop: (typeof sliced.loops)[number], emphasize: boolean, dim: boolean) => {
+    if (loop.segments.length === 0) return;
+    const strokeColor = settings.colorLoops || emphasize
       ? theme.loopPalette[loop.loopId % theme.loopPalette.length]!
       : theme.stroke;
 
@@ -245,20 +272,27 @@ export function drawKolamToCanvas(
         oy + seg.p1.y * s,
       );
     }
-    if (loop.closed) {
-      ctx.closePath();
-    }
+    if (loop.closed) ctx.closePath();
 
-    // Soft rice-flour / chalk halo pass
-    ctx.strokeStyle = settings.colorLoops ? `${strokeColor}33` : theme.strokeHalo;
-    ctx.lineWidth = layout.haloWidth;
+    ctx.globalAlpha = dim ? 0.22 : 1;
+    ctx.strokeStyle = settings.colorLoops || emphasize ? `${strokeColor}${emphasize ? '55' : '33'}` : theme.strokeHalo;
+    ctx.lineWidth = emphasize ? layout.haloWidth * 1.35 : layout.haloWidth;
     ctx.stroke();
 
-    // Crisp primary stroke pass
     ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = layout.strokeWidth;
+    ctx.lineWidth = emphasize ? layout.strokeWidth * 1.24 : layout.strokeWidth;
     ctx.stroke();
+  };
+
+  for (const loop of sliced.loops) {
+    if (highlighted !== null && loop.loopId === highlighted) continue;
+    drawSingleLoop(loop, false, highlighted !== null);
   }
+  if (highlighted !== null) {
+    const match = sliced.loops.find((l) => l.loopId === highlighted);
+    if (match) drawSingleLoop(match, true, false);
+  }
+  ctx.globalAlpha = 1;
 
   // Animated tracing nib leading the active stroke
   if (sliced.nib && progress > 0 && progress < 1) {
@@ -280,13 +314,20 @@ export function drawKolamToCanvas(
   }
   ctx.restore();
 
-  // Optional caption matching SVG export
+  // Optional occasion line & caption matching SVG export
   if (layout.showCaption) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
+
+    if (layout.occasionText) {
+      ctx.fillStyle = theme.borderSecondary;
+      ctx.font = `600 ${layout.occasionFontSize}px "Noto Sans Kannada", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Cormorant Garamond", Georgia, serif`;
+      ctx.fillText(layout.occasionText, layout.width / 2, layout.occasionY);
+    }
+
     ctx.fillStyle = theme.caption;
-    ctx.font = `600 ${layout.captionFontSize}px "Noto Sans Kannada", "Cormorant Garamond", Georgia, serif`;
+    ctx.font = `600 ${layout.captionFontSize}px "Noto Sans Kannada", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Cormorant Garamond", Georgia, serif`;
     ctx.fillText(pattern.normalizedName, layout.width / 2, layout.captionY);
 
     ctx.fillStyle = theme.captionMuted;
@@ -304,7 +345,7 @@ export function drawKolamToCanvas(
  */
 export function drawEmptyPreviewCanvas(
   ctx: CanvasRenderingContext2D,
-  settings: Pick<RenderSettings, 'border' | 'theme'>,
+  settings: Pick<RenderSettings, 'border' | 'theme' | 'aspect'>,
   pixelWidth: number,
   pixelHeight: number,
   pulse = 0.5,
@@ -314,7 +355,7 @@ export function drawEmptyPreviewCanvas(
     cols: 7,
     geometry: { width: 14, height: 14 },
   } as unknown as KolamPattern;
-  const layout = computeLayout(dummy, settings.border, false);
+  const layout = computeLayout(dummy, settings.border, false, settings.aspect ?? '1:1');
   const theme = getTheme(settings.theme);
 
   ctx.save();
@@ -330,7 +371,6 @@ export function drawEmptyPreviewCanvas(
   const { x: ox, y: oy } = layout.patternRect;
   const s = layout.scale;
 
-  // Faint diamond lattice hints
   ctx.save();
   ctx.strokeStyle = theme.strokeHalo;
   ctx.lineWidth = 2;
@@ -344,7 +384,6 @@ export function drawEmptyPreviewCanvas(
   ctx.stroke();
   ctx.restore();
 
-  // Gentle breathing pulli dots
   ctx.save();
   for (let r = 0; r < 7; r++) {
     for (let c = 0; c < 7; c++) {

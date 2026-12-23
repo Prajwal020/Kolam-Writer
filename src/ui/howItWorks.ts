@@ -1,8 +1,9 @@
-import { generateKolam, type KolamPattern } from '../core';
+import { generateKolam, type KolamPattern, type UiLang } from '../core';
+import { getUiStrings } from './i18n';
 import { createMirrorSandbox } from './sandbox';
 
 export interface HowItWorksHandle {
-  readonly open: (pattern: KolamPattern | null, opener?: HTMLElement | null) => void;
+  readonly open: (pattern: KolamPattern | null, lang: UiLang, opener?: HTMLElement | null) => void;
   readonly close: () => void;
   readonly isOpen: () => boolean;
 }
@@ -39,8 +40,6 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
   title.textContent = 'How Kolam Writer Works';
   const disclaimer = document.createElement('p');
   disclaimer.className = 'drawer-disclaimer';
-  disclaimer.textContent =
-    'Patterns are kolam-inspired algorithmic mirror curves — inspired by South Indian dot-and-loop aesthetics without claiming to follow every traditional rule.';
   headingWrap.append(title, disclaimer);
 
   const closeBtn = document.createElement('button');
@@ -59,7 +58,6 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
 
   const sandboxTitle = document.createElement('h3');
   sandboxTitle.className = 'sandbox-heading';
-  sandboxTitle.textContent = 'Try it yourself: mini mirror sandbox';
   const sandbox = createMirrorSandbox();
 
   body.append(dynamicSection, sandboxTitle, sandbox.element);
@@ -67,7 +65,12 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
   backdrop.append(dialog);
   document.body.append(backdrop);
 
-  function renderBreakdown(pattern: KolamPattern | null): void {
+  function renderBreakdown(pattern: KolamPattern | null, lang: UiLang): void {
+    const t = getUiStrings(lang);
+    title.textContent = t.howTitle;
+    disclaimer.textContent = t.howDisclaimer;
+    sandboxTitle.textContent = t.sandboxHeading;
+
     const fallback = generateKolam('ADA');
     const active = pattern ?? (fallback.ok ? fallback.pattern : null);
     if (!active) return;
@@ -83,7 +86,7 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
       : '1. Encode a name into bits (example: "ADA")';
     const s1p = document.createElement('p');
     s1p.textContent =
-      'English letters A–Z map to 5 bits each (0–25; space = 26). Kannada text is NFC normalised and encoded as 7 bits per code point offset from U+0C80 (space = 127). The header stores mode and length so distinct inputs never collide.';
+      'English A–Z uses 5 bits per letter (space = 26). Kannada (U+0C80), Devanagari (U+0900), Tamil (U+0B80), and Telugu (U+0C00) are NFC normalised and encoded as 7 bits per code point offset from their block start (space = 127). Prefix-free headers anchor at the innermost orbits so distinct inputs never collide.';
 
     const bitStrip = document.createElement('div');
     bitStrip.className = 'bit-strip';
@@ -116,18 +119,24 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
     totalLine.textContent = `${active.payloadBits.length} payload bits + ${active.headerBits.length} header bits = ${active.bits.length} total bits.`;
     step1.append(s1h, s1p, bitStrip, totalLine);
 
-    // Step 2: Concentric D2 orbit placement
+    // Step 2: Concentric orbit placement
     const step2 = document.createElement('article');
     step2.className = 'how-step';
     const s2h = document.createElement('h3');
-    s2h.textContent = `2. Place mirrors on a ${active.rows}×${active.cols} dot grid`;
+    s2h.textContent = `2. Place mirrors on a ${active.rows}×${active.cols} dot grid (${active.symmetryMode.toUpperCase()})`;
     const s2p = document.createElement('p');
-    if (active.symmetric) {
+    if (active.symmetryMode === 'd4') {
       s2p.textContent =
-        `Symmetric mode picks the smallest square grid with enough four-fold (D₂) mirrored orbits (${active.capacity} orbits available). Payload bits fill from the outer ring inward so similar names diverge right from their outer silhouette; header bits sit at the innermost ${active.headerOrbitCount} orbits. A 1 places a mirror, and a 0 lets the line cross.`;
+        `8-fold mandala (D₄) mode groups mirror sites into 8-way rotated & reflected orbits (${active.capacity} orbits). Payload bits fill outward-to-inward; header bits anchor at the innermost ${active.headerOrbitCount} orbits.`;
+    } else if (active.symmetryMode === 'c4') {
+      s2p.textContent =
+        `Rotational (C₄) mode maps each bit to a 90° pinwheel of 4 mirrored positions (${active.capacity} orbits), giving four-fold rotational symmetry.`;
+    } else if (active.symmetryMode === 'd2') {
+      s2p.textContent =
+        `Four-fold reflection (D₂) mode picks the smallest square grid with enough mirrored orbits (${active.capacity} available). Payload bits fill from the outer ring inward so similar names diverge right from their silhouette; header bits anchor at the innermost ${active.headerOrbitCount} orbits.`;
     } else {
       s2p.textContent =
-        `Direct mode maps each bit to a single mirror site (${active.capacity} sites available), ordered concentrically from outside inward with header bits tucked at the center.`;
+        `Direct mode maps each bit to a single mirror site (${active.capacity} available), ordered concentrically from outside inward with header bits anchored at the center.`;
     }
     step2.append(s2h, s2p);
 
@@ -138,7 +147,7 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
     s3h.textContent = '3. Trace diagonal loops';
     const s3p = document.createElement('p');
     s3p.textContent =
-      `A single continuous rule drives every curve: travel diagonally at 45°, bounce off the outer border and every mirror (1), and pass straight through crossings (0). All ${active.trace.totalSegments} diagonal segments partition cleanly into closed loops. With no internal mirrors, an m×n grid always forms exactly gcd(m, n) loops. Here, the base grid formed ${active.baseLoopCount} ${active.baseLoopCount === 1 ? 'loop' : 'loops'}.`;
+      `Every curve travels diagonally at 45°, bouncing off the outer border and mirrors (1) while crossing straight through open gaps (0). All ${active.trace.totalSegments} segments partition into closed loops. With no internal mirrors, an m×n grid always yields exactly gcd(m, n) loops. Here, the base grid formed ${active.baseLoopCount} ${active.baseLoopCount === 1 ? 'loop' : 'loops'}.`;
     step3.append(s3h, s3p);
 
     // Step 4: One-line unification
@@ -155,7 +164,7 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
       s4p.textContent =
         active.flips.length === 0
           ? 'This pattern was already a single continuous loop — zero flips needed!'
-          : `One-line mode flipped ${active.flips.length} bridge ${active.flips.length === 1 ? 'position' : 'positions'} across ${steps} ${steps === 1 ? 'step' : 'steps'} (${fourFoldSteps} four-fold symmetric) to merge ${active.baseLoopCount} loops into 1. Turn on "Show mirrors & flips" to see them highlighted in cyan/teal.`;
+          : `One-line mode flipped ${active.flips.length} bridge ${active.flips.length === 1 ? 'position' : 'positions'} across ${steps} ${steps === 1 ? 'step' : 'steps'} (${fourFoldSteps} four-fold symmetric) to merge ${active.baseLoopCount} loops into 1. Use "Watch loops merge" below the canvas to step through each flip live!`;
     } else {
       s4p.textContent =
         'Toggle "One-line mode" to flip positions where two different loops meet (preferring symmetric mirrored groups first, then center-axis sites) until one continuous closed loop remains.';
@@ -165,10 +174,10 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
     dynamicSection.append(step1, step2, step3, step4);
   }
 
-  function open(pattern: KolamPattern | null, opener?: HTMLElement | null): void {
+  function open(pattern: KolamPattern | null, lang: UiLang, opener?: HTMLElement | null): void {
     openerEl = opener ?? null;
     openState = true;
-    renderBreakdown(pattern);
+    renderBreakdown(pattern, lang);
     backdrop.hidden = false;
     document.body.classList.add('drawer-open');
     closeBtn.focus();

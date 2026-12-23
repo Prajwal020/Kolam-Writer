@@ -1,3 +1,4 @@
+import { buildPatternGeometry } from './geometry';
 import { cloneGrid, getMirror, getSymmetryFlags, setMirror } from './grid';
 import type {
   Bit,
@@ -6,6 +7,7 @@ import type {
   MirrorFlip,
   MirrorGrid,
   MirrorPosition,
+  OneLineStepSnapshot,
   StepDir,
   TraceResult,
   WaypointKind,
@@ -503,4 +505,64 @@ export function makeOneLine(baseGrid: MirrorGrid): {
     flips,
     trace,
   };
+}
+
+/**
+ * Rebuild step-by-step snapshots of the one-line merge process (starting at step 0 = base grid)
+ * so the UI can animate loops merging into a single continuous line.
+ */
+export function buildOneLineTimeline(
+  baseGrid: MirrorGrid,
+  flips: readonly MirrorFlip[],
+  mirrorGap?: number,
+): OneLineStepSnapshot[] {
+  const working = cloneGrid(baseGrid);
+  const baseTrace = traceMirrorLoops(working);
+  const snapshots: OneLineStepSnapshot[] = [
+    {
+      stepIndex: 0,
+      loopCount: baseTrace.loopCount,
+      flippedSites: [],
+      stepSymmetry: 'base',
+      grid: cloneGrid(working),
+      trace: baseTrace,
+      geometry: buildPatternGeometry(working, baseTrace, {
+        ...(mirrorGap !== undefined ? { mirrorGap } : {}),
+      }),
+    },
+  ];
+
+  if (flips.length === 0) return snapshots;
+
+  const grouped = new Map<number, MirrorFlip[]>();
+  for (const flip of flips) {
+    const bucket = grouped.get(flip.stepIndex) ?? [];
+    bucket.push(flip);
+    grouped.set(flip.stepIndex, bucket);
+  }
+
+  const orderedSteps = Array.from(grouped.keys()).sort((a, b) => a - b);
+  for (const sIdx of orderedSteps) {
+    const stepFlips = grouped.get(sIdx)!;
+    const positions: MirrorPosition[] = [];
+    for (const flip of stepFlips) {
+      setMirror(working, flip, flip.to);
+      positions.push({ orientation: flip.orientation, row: flip.row, col: flip.col });
+    }
+    const trace = traceMirrorLoops(working);
+    snapshots.push({
+      stepIndex: sIdx + 1,
+      loopCount: trace.loopCount,
+      flippedSites: positions,
+      stepSymmetry: stepFlips[0]!.stepSymmetry,
+      grid: cloneGrid(working),
+      trace,
+      geometry: buildPatternGeometry(working, trace, {
+        ...(mirrorGap !== undefined ? { mirrorGap } : {}),
+        flippedSites: positions,
+      }),
+    });
+  }
+
+  return snapshots;
 }

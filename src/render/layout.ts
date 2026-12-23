@@ -1,5 +1,5 @@
 import { clamp } from '../core/math';
-import type { BorderStyle, KolamPattern } from '../core/types';
+import type { AspectPreset, BorderStyle, KolamPattern } from '../core/types';
 
 export interface RenderRect {
   readonly x: number;
@@ -8,28 +8,35 @@ export interface RenderRect {
   readonly height: number;
 }
 
+export interface AspectDimensions {
+  readonly logicalWidth: number;
+  readonly logicalHeight: number;
+  readonly pngWidth: number;
+  readonly pngHeight: number;
+}
+
+export const ASPECT_PRESETS: Readonly<Record<AspectPreset, AspectDimensions>> = {
+  '1:1': { logicalWidth: 1000, logicalHeight: 1000, pngWidth: 1600, pngHeight: 1600 },
+  '4:5': { logicalWidth: 900, logicalHeight: 1125, pngWidth: 1440, pngHeight: 1800 },
+  '16:9': { logicalWidth: 1280, logicalHeight: 720, pngWidth: 1920, pngHeight: 1080 },
+};
+
 export interface LayoutPlan {
-  /** Logical square/rectangular viewBox coordinate space shared by Canvas and SVG. */
+  readonly aspect: AspectPreset;
   readonly width: number;
   readonly height: number;
-  /** Inner frame where the mirror-curve grid sits. */
   readonly patternRect: RenderRect;
-  /** Scale factor converting unit grid coordinates [0, 2*cols] × [0, 2*rows] -> logical pixels. */
   readonly scale: number;
-  /** Outer decorative border rectangle (used by lotus & peacock frames). */
   readonly borderOuter: RenderRect;
-  /** Inner hairline frame around the kolam field. */
   readonly borderInner: RenderRect;
-  /** Stroke width of kolam curves in logical units. */
   readonly strokeWidth: number;
-  /** Subtle chalk halo width drawn softly behind strokes. */
   readonly haloWidth: number;
-  /** Pulli dot radius in logical units. */
   readonly dotRadius: number;
-  /** Guide tick stroke width for optional mirror overlays. */
   readonly mirrorWidth: number;
-  /** Whether to draw the caption beneath the artwork. */
   readonly showCaption: boolean;
+  readonly occasionText: string;
+  readonly occasionY: number;
+  readonly occasionFontSize: number;
   readonly captionY: number;
   readonly captionFontSize: number;
   readonly subCaptionY: number;
@@ -37,25 +44,31 @@ export interface LayoutPlan {
   readonly border: BorderStyle;
 }
 
-const LOGICAL_CANVAS = 1000;
-
 /**
  * Pure layout calculator shared identically by live Canvas rendering, SVG export,
- * and high-resolution PNG export. Guarantees pixel-for-pixel parity across every output.
+ * animated SVG export, WebM video export, and high-resolution PNG export.
  */
 export function computeLayout(
   pattern: Pick<KolamPattern, 'rows' | 'cols' | 'geometry'>,
   border: BorderStyle,
   showCaption: boolean,
+  aspect: AspectPreset = '1:1',
+  occasion = '',
 ): LayoutPlan {
-  const width = LOGICAL_CANVAS;
-  const height = LOGICAL_CANVAS;
+  const dims = ASPECT_PRESETS[aspect] ?? ASPECT_PRESETS['1:1'];
+  const width = dims.logicalWidth;
+  const height = dims.logicalHeight;
+  const minDim = Math.min(width, height);
+  const occasionText = occasion.trim().slice(0, 48);
+  const hasOccasion = showCaption && occasionText.length > 0;
 
   const hasBorder = border !== 'none';
-  const outerMargin = hasBorder ? 42 : 48;
-  const borderBand = hasBorder ? (border === 'peacock' ? 92 : 76) : 0;
-  const captionSpace = showCaption ? 74 : 0;
-  const innerPad = hasBorder ? 26 : 18;
+  const outerMargin = hasBorder ? Math.round(minDim * 0.042) : Math.round(minDim * 0.048);
+  const baseBand =
+    border === 'peacock' || border === 'diya' ? 0.092 : border === 'mango' ? 0.082 : 0.076;
+  const borderBand = hasBorder ? Math.round(minDim * baseBand) : 0;
+  const captionSpace = showCaption ? (hasOccasion ? 96 : 74) : 0;
+  const innerPad = hasBorder ? Math.round(minDim * 0.026) : Math.round(minDim * 0.02);
 
   const borderOuter: RenderRect = {
     x: outerMargin,
@@ -82,19 +95,22 @@ export function computeLayout(
   const patternX = borderInner.x + (borderInner.width - renderedW) / 2;
   const patternY = borderInner.y + (borderInner.height - renderedH) / 2;
 
-  // Slightly bolder lines on sparse small grids, crisper lines on dense large grids.
-  const cellPx = scale * 2; // spacing between adjacent dots
-  const strokeWidth = clamp(cellPx * 0.115, 2.2, 13.5);
+  const cellPx = scale * 2;
+  const strokeWidth = clamp(cellPx * 0.115, 2.0, 13.5);
   const haloWidth = strokeWidth * 2.15;
-  const dotRadius = clamp(cellPx * 0.088, 1.8, 9.5);
-  const mirrorWidth = clamp(cellPx * 0.06, 1.4, 5);
+  const dotRadius = clamp(cellPx * 0.088, 1.6, 9.5);
+  const mirrorWidth = clamp(cellPx * 0.06, 1.3, 5);
 
-  const captionY = height - 48;
-  const captionFontSize = 24;
-  const subCaptionY = height - 22;
-  const subCaptionFontSize = 12;
+  const occasionFontSize = aspect === '16:9' ? 14 : 16;
+  const captionFontSize = aspect === '16:9' ? 22 : 25;
+  const subCaptionFontSize = aspect === '16:9' ? 11 : 12;
+
+  const subCaptionY = height - (aspect === '16:9' ? 18 : 22);
+  const captionY = subCaptionY - (aspect === '16:9' ? 22 : 26);
+  const occasionY = captionY - (aspect === '16:9' ? 26 : 30);
 
   return {
+    aspect,
     width,
     height,
     patternRect: {
@@ -111,6 +127,9 @@ export function computeLayout(
     dotRadius,
     mirrorWidth,
     showCaption,
+    occasionText,
+    occasionY,
+    occasionFontSize,
     captionY,
     captionFontSize,
     subCaptionY,

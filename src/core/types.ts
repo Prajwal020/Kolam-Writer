@@ -1,6 +1,12 @@
 export type Bit = 0 | 1;
 
-export type Script = 'english' | 'kannada';
+export type Script = 'english' | 'kannada' | 'devanagari' | 'tamil' | 'telugu';
+
+export type SymmetryMode = 'd2' | 'c4' | 'd4' | 'none';
+
+export type AspectPreset = '1:1' | '4:5' | '16:9';
+
+export type UiLang = 'en' | 'kn';
 
 export type MirrorOrientation = 'vertical' | 'horizontal';
 
@@ -129,6 +135,16 @@ export interface MirrorFlip {
   readonly stepSymmetry: 'four-fold' | 'two-fold' | 'single';
 }
 
+export interface OneLineStepSnapshot {
+  readonly stepIndex: number; // 0 = base grid before flips
+  readonly loopCount: number;
+  readonly flippedSites: readonly MirrorPosition[];
+  readonly stepSymmetry: 'base' | 'four-fold' | 'two-fold' | 'single';
+  readonly grid: MirrorGrid;
+  readonly trace: TraceResult;
+  readonly geometry: PatternGeometry;
+}
+
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -173,7 +189,7 @@ export interface PatternGeometry {
   readonly mirrors: readonly MirrorSegment[];
 }
 
-export type BorderStyle = 'none' | 'lotus' | 'peacock';
+export type BorderStyle = 'none' | 'lotus' | 'peacock' | 'diya' | 'mango';
 
 export type ThemeId =
   | 'rice-red'
@@ -186,10 +202,14 @@ export interface SymmetryFlags {
   readonly horizontal: boolean;
   readonly vertical: boolean;
   readonly rotational180: boolean;
+  readonly rotational90: boolean;
+  readonly eightFold: boolean;
 }
 
 export interface KolamOptions {
+  /** Legacy boolean alias (true -> 'd2', false -> 'none') used when symmetryMode is omitted. */
   readonly symmetric?: boolean;
+  readonly symmetryMode?: SymmetryMode;
   readonly oneLine?: boolean;
   readonly mirrorGap?: number;
 }
@@ -210,6 +230,7 @@ export interface KolamPattern {
   readonly baseGrid: MirrorGrid;
   readonly grid: MirrorGrid;
   readonly symmetric: boolean;
+  readonly symmetryMode: SymmetryMode;
   readonly oneLine: boolean;
   readonly isFourFoldSymmetric: boolean;
   readonly symmetryFlags: SymmetryFlags;

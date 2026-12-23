@@ -1,0 +1,19 @@
+{
+  "name": "Kolam Writer",
+  "short_name": "Kolam Writer",
+  "description": "Turn English, Kannada, Devanagari, Tamil, or Telugu names into kolam-inspired mirror-curve art.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#6c2019",
+  "theme_color": "#6c2019",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

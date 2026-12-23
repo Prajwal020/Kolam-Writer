@@ -16,12 +16,20 @@ import type {
   KolamOptions,
   MirrorFlip,
   MirrorGrid,
+  Script,
+  SymmetryMode,
   TraceResult,
 } from './types';
 
+function resolveSymmetryMode(options: KolamOptions): SymmetryMode {
+  if (options.symmetryMode) return options.symmetryMode;
+  if (options.symmetric === false) return 'none';
+  return 'd2';
+}
+
 function assemblePattern(params: {
   normalizedName: string;
-  script: 'english' | 'kannada' | 'combined';
+  script: Script | 'combined';
   isCombined: boolean;
   partnerNames?: readonly [string, string];
   encoded: EncodedName;
@@ -31,19 +39,20 @@ function assemblePattern(params: {
   bits: readonly Bit[];
   options: KolamOptions;
 }): GenerateResult {
-  const symmetric = params.options.symmetric ?? true;
+  const symmetryMode = resolveSymmetryMode(params.options);
+  const symmetric = symmetryMode !== 'none';
   const oneLine = params.options.oneLine ?? false;
 
   const { rows, cols } = chooseGridSize(
     params.payloadBits.length + params.headerBits.length,
-    symmetric,
+    symmetryMode,
   );
   const { grid: baseGrid, orbits, capacity } = buildMirrorGridWithHeaderTail(
     rows,
     cols,
     params.payloadBits,
     params.headerBits,
-    symmetric,
+    symmetryMode,
   );
   const baseTrace = traceMirrorLoops(baseGrid);
   const baseLoopCount = baseTrace.loopCount;
@@ -84,6 +93,7 @@ function assemblePattern(params: {
       baseGrid,
       grid,
       symmetric,
+      symmetryMode,
       oneLine,
       isFourFoldSymmetric: isFourFoldSymmetric(grid),
       symmetryFlags,
@@ -99,7 +109,8 @@ function assemblePattern(params: {
 }
 
 /**
- * Pure end-to-end generator turning a single English or Kannada name into a kolam-inspired mirror curve.
+ * Pure end-to-end generator turning a single English, Kannada, Devanagari, Tamil, or Telugu name
+ * into a kolam-inspired mirror curve.
  */
 export function generateKolam(name: string, options: KolamOptions = {}): GenerateResult {
   const encoding = encodeName(name);
@@ -121,7 +132,7 @@ export function generateKolam(name: string, options: KolamOptions = {}): Generat
 
 /**
  * Pure commutative two-name generator: generateCombinedKolam(A, B) produces the exact
- * same pattern as generateCombinedKolam(B, A), supporting English, Kannada, or mixed pairs.
+ * same pattern as generateCombinedKolam(B, A), supporting any combination of the 5 scripts.
  */
 export function generateCombinedKolam(
   nameA: string,

@@ -39,6 +39,9 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
+      - name: Verify built dist assets
+        run: node scripts/verify-dist.mjs
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

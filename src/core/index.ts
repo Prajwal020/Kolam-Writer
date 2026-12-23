@@ -12,14 +12,27 @@ export {
   KANNADA_DIGIT_END,
   KANNADA_BITS_PER_CHAR,
   KANNADA_SPACE_VALUE,
+  INDIC_BLOCKS,
+  SCRIPT_LABELS,
+  SCRIPT_TO_CODE,
+  CODE_TO_SCRIPT,
   toBits,
   fromBits,
   normalizeRawInput,
   stripZeroWidthJoiners,
   encodeName,
   decodeName,
+  decodePayloadForScript,
 } from './encoding';
-export { COMBINED_TAG, PAIR_HEADER_BITS, encodeNamePair, decodeNamePair } from './combine';
+export type { IndicBlockSpec } from './encoding';
+export {
+  COMBINED_TAG,
+  EXTENDED_PAIR_TAG,
+  PAIR_HEADER_BITS,
+  EXTENDED_PAIR_HEADER_BITS,
+  encodeNamePair,
+  decodeNamePair,
+} from './combine';
 export type { PairEncodingResult } from './combine';
 export { DEFAULT_SHARE_STATE, encodeShareHash, decodeShareHash } from './share';
 export type { ShareState } from './share';
@@ -31,20 +44,27 @@ export {
   getInternalSiteCount,
   getSymmetricOrbitCount,
   getSymmetricOrbits,
+  getRotationalC4Orbits,
+  getDihedralD4Orbits,
   getDirectSites,
+  getOrbitsForMode,
+  getModeCapacity,
   chooseGridSize,
   buildMirrorGridWithHeaderTail,
   buildMirrorGridFromBits,
   getSymmetryFlags,
   isFourFoldSymmetric,
 } from './grid';
-export { traceMirrorLoops, makeOneLine } from './mirrorCurve';
+export { traceMirrorLoops, makeOneLine, buildOneLineTimeline } from './mirrorCurve';
 export { buildPatternGeometry, sampleCubicBezier } from './geometry';
 export type { GeometryOptions } from './geometry';
 export { generateKolam, generateCombinedKolam } from './generate';
 export type {
   Bit,
   Script,
+  SymmetryMode,
+  AspectPreset,
+  UiLang,
   MirrorOrientation,
   MirrorPosition,
   MirrorGrid,
@@ -61,6 +81,7 @@ export type {
   SiteLoopMap,
   TraceResult,
   MirrorFlip,
+  OneLineStepSnapshot,
   Point,
   CubicBezierSegment,
   LoopGeometry,

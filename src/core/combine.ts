@@ -1,31 +1,31 @@
 import {
+  CODE_TO_SCRIPT,
+  decodePayloadForScript,
   encodeName,
   ENGLISH_BITS_PER_CHAR,
   fromBits,
   KANNADA_BITS_PER_CHAR,
   LENGTH_BITS,
+  SCRIPT_TO_CODE,
   TAG_BITS,
   toBits,
-  decodeName,
 } from './encoding';
-import type { Bit, BitFieldSegment, EncodedName, EncodedPair, Script, ValidationErrorCode } from './types';
+import type { Bit, BitFieldSegment, EncodedName, EncodedPair, ValidationErrorCode } from './types';
 
 /**
- * Dual-name encoding (mode tag 10):
- * - Header (14 bits, pinned to innermost orbits):
- *     tag (2 bits: 10)
- *     + scriptA (1 bit: 0 English, 1 Kannada)
- *     + lenA - 1 (5 bits)
- *     + scriptB (1 bit: 0 English, 1 Kannada)
- *     + lenB - 1 (5 bits)
- * - Payload (placed concentrically from the outer ring inward):
- *     payloadA + payloadB
+ * Dual-name encoding:
+ * - Compact pair (tag 10, 14 header bits) when both names are English or Kannada (v1-compatible):
+ *     10 + scriptA (1) + lenA-1 (5) + scriptB (1) + lenB-1 (5) + payloadA + payloadB
+ * - Extended pair (tag 1111, 20 header bits) when either name uses Devanagari, Tamil, or Telugu:
+ *     1111 + scriptA (3) + lenA-1 (5) + scriptB (3) + lenB-1 (5) + payloadA + payloadB
  *
- * Names are sorted canonically by (script, normalized code-point order) so
+ * Names are sorted canonically by (scriptCode, normalized code-point order) so
  * encodeNamePair(A, B) is strictly identical to encodeNamePair(B, A).
  */
 export const COMBINED_TAG = 0b10;
+export const EXTENDED_PAIR_TAG = 0b1111;
 export const PAIR_HEADER_BITS = TAG_BITS + 1 + LENGTH_BITS + 1 + LENGTH_BITS; // 14
+export const EXTENDED_PAIR_HEADER_BITS = 4 + 3 + LENGTH_BITS + 3 + LENGTH_BITS; // 20
 
 export type PairEncodingResult =
   | { readonly ok: true; readonly pair: EncodedPair }
@@ -38,9 +38,9 @@ export type PairEncodingResult =
     };
 
 function compareEncodedNames(a: EncodedName, b: EncodedName): number {
-  if (a.script !== b.script) {
-    return a.script === 'english' ? -1 : 1;
-  }
+  const caCode = SCRIPT_TO_CODE[a.script];
+  const cbCode = SCRIPT_TO_CODE[b.script];
+  if (caCode !== cbCode) return caCode - cbCode;
   const ca = Array.from(a.normalizedName);
   const cb = Array.from(b.normalizedName);
   const minLen = Math.min(ca.length, cb.length);
@@ -50,6 +50,10 @@ function compareEncodedNames(a: EncodedName, b: EncodedName): number {
     if (pa !== pb) return pa - pb;
   }
   return ca.length - cb.length;
+}
+
+function isCompactScript(s: EncodedName['script']): boolean {
+  return s === 'english' || s === 'kannada';
 }
 
 export function encodeNamePair(nameA: string, nameB: string): PairEncodingResult {
@@ -75,38 +79,51 @@ export function encodeNamePair(nameA: string, nameB: string): PairEncodingResult
     };
   }
 
-  const ordered =
+  const [first, second] =
     compareEncodedNames(resA.encoded, resB.encoded) <= 0
       ? ([resA.encoded, resB.encoded] as const)
       : ([resB.encoded, resA.encoded] as const);
 
-  const [first, second] = ordered;
-  const tagBits = toBits(COMBINED_TAG, TAG_BITS);
-  const scriptABit: Bit = first.script === 'kannada' ? 1 : 0;
-  const lenABits = toBits(first.length - 1, LENGTH_BITS);
-  const scriptBBit: Bit = second.script === 'kannada' ? 1 : 0;
-  const lenBBits = toBits(second.length - 1, LENGTH_BITS);
-
-  const headerBits: Bit[] = [...tagBits, scriptABit, ...lenABits, scriptBBit, ...lenBBits];
+  const useCompact = isCompactScript(first.script) && isCompactScript(second.script);
   const payloadBits: Bit[] = [...first.payloadBits, ...second.payloadBits];
+
+  let headerBits: Bit[];
+  let tagBits: Bit[];
+  let tagValue: number;
+  let headA: Bit[];
+  let headB: Bit[];
+
+  if (useCompact) {
+    tagValue = COMBINED_TAG;
+    tagBits = toBits(COMBINED_TAG, TAG_BITS);
+    headA = [first.script === 'kannada' ? 1 : 0, ...toBits(first.length - 1, LENGTH_BITS)];
+    headB = [second.script === 'kannada' ? 1 : 0, ...toBits(second.length - 1, LENGTH_BITS)];
+    headerBits = [...tagBits, ...headA, ...headB];
+  } else {
+    tagValue = EXTENDED_PAIR_TAG;
+    tagBits = toBits(EXTENDED_PAIR_TAG, 4);
+    headA = [...toBits(SCRIPT_TO_CODE[first.script], 3), ...toBits(first.length - 1, LENGTH_BITS)];
+    headB = [...toBits(SCRIPT_TO_CODE[second.script], 3), ...toBits(second.length - 1, LENGTH_BITS)];
+    headerBits = [...tagBits, ...headA, ...headB];
+  }
 
   const fields: BitFieldSegment[] = [
     {
       label: 'Mode',
       bits: tagBits,
-      value: COMBINED_TAG,
-      description: 'Two-name pair (10, A+B = B+A)',
+      value: tagValue,
+      description: `Two-name pair (${tagBits.join('')}, A+B = B+A)`,
     },
     {
       label: 'Name 1',
-      bits: [scriptABit, ...lenABits],
+      bits: headA,
       value: first.length,
       description: `${first.normalizedName} (${first.script}, len ${first.length})`,
     },
     ...first.fields.slice(2),
     {
       label: 'Name 2',
-      bits: [scriptBBit, ...lenBBits],
+      bits: headB,
       value: second.length,
       description: `${second.normalizedName} (${second.script}, len ${second.length})`,
     },
@@ -128,61 +145,89 @@ export function encodeNamePair(nameA: string, nameB: string): PairEncodingResult
 }
 
 /**
- * Inverse of encodeNamePair, proving lossless recovery of the canonical unordered pair.
+ * Inverse of encodeNamePair, proving lossless recovery of any unordered pair across all 5 scripts.
  */
 export function decodeNamePair(bits: readonly Bit[]): EncodedPair {
   if (bits.length < PAIR_HEADER_BITS) {
     throw new RangeError(`Pair bit stream too short (${bits.length} bits; minimum is ${PAIR_HEADER_BITS}).`);
   }
-  const tag = fromBits(bits, 0, TAG_BITS);
-  if (tag !== COMBINED_TAG) {
-    throw new RangeError(`Expected combined tag 10, received ${tag.toString(2).padStart(2, '0')}.`);
-  }
 
-  const scriptA: Script = bits[2] === 1 ? 'kannada' : 'english';
-  const lenA = fromBits(bits, 3, LENGTH_BITS) + 1;
-  const scriptB: Script = bits[8] === 1 ? 'kannada' : 'english';
-  const lenB = fromBits(bits, 9, LENGTH_BITS) + 1;
+  const topTag = fromBits(bits, 0, TAG_BITS);
+  let headerLen: number;
+  let scriptA: EncodedName['script'];
+  let lenA: number;
+  let scriptB: EncodedName['script'];
+  let lenB: number;
+  let tagValue: number;
+  let headA: Bit[];
+  let headB: Bit[];
+  let tagBits: Bit[];
+
+  if (topTag === COMBINED_TAG) {
+    headerLen = PAIR_HEADER_BITS;
+    tagValue = COMBINED_TAG;
+    tagBits = bits.slice(0, 2);
+    headA = bits.slice(2, 8);
+    headB = bits.slice(8, 14);
+    scriptA = bits[2] === 1 ? 'kannada' : 'english';
+    lenA = fromBits(bits, 3, LENGTH_BITS) + 1;
+    scriptB = bits[8] === 1 ? 'kannada' : 'english';
+    lenB = fromBits(bits, 9, LENGTH_BITS) + 1;
+  } else if (bits.length >= EXTENDED_PAIR_HEADER_BITS && fromBits(bits, 0, 4) === EXTENDED_PAIR_TAG) {
+    headerLen = EXTENDED_PAIR_HEADER_BITS;
+    tagValue = EXTENDED_PAIR_TAG;
+    tagBits = bits.slice(0, 4);
+    headA = bits.slice(4, 12);
+    headB = bits.slice(12, 20);
+    const codeA = fromBits(bits, 4, 3);
+    const codeB = fromBits(bits, 12, 3);
+    const sa = CODE_TO_SCRIPT[codeA];
+    const sb = CODE_TO_SCRIPT[codeB];
+    if (!sa || !sb) {
+      throw new RangeError(`Unknown script code in extended pair (${codeA}, ${codeB}).`);
+    }
+    scriptA = sa;
+    scriptB = sb;
+    lenA = fromBits(bits, 7, LENGTH_BITS) + 1;
+    lenB = fromBits(bits, 15, LENGTH_BITS) + 1;
+  } else {
+    throw new RangeError(`Unsupported pair tag ${topTag.toString(2).padStart(2, '0')}.`);
+  }
 
   const widthA = lenA * (scriptA === 'english' ? ENGLISH_BITS_PER_CHAR : KANNADA_BITS_PER_CHAR);
   const widthB = lenB * (scriptB === 'english' ? ENGLISH_BITS_PER_CHAR : KANNADA_BITS_PER_CHAR);
-  const expected = PAIR_HEADER_BITS + widthA + widthB;
+  const expected = headerLen + widthA + widthB;
   if (bits.length !== expected) {
     throw new RangeError(`Expected ${expected} bits for pair, received ${bits.length}.`);
   }
 
-  const payloadA = bits.slice(PAIR_HEADER_BITS, PAIR_HEADER_BITS + widthA);
-  const payloadB = bits.slice(PAIR_HEADER_BITS + widthA);
-
-  const singleBitsA: Bit[] = [...toBits(scriptA === 'kannada' ? 1 : 0, TAG_BITS), ...toBits(lenA - 1, LENGTH_BITS), ...payloadA];
-  const singleBitsB: Bit[] = [...toBits(scriptB === 'kannada' ? 1 : 0, TAG_BITS), ...toBits(lenB - 1, LENGTH_BITS), ...payloadB];
-  const first = decodeName(singleBitsA);
-  const second = decodeName(singleBitsB);
+  const first = decodePayloadForScript(scriptA, bits.slice(headerLen, headerLen + widthA));
+  const second = decodePayloadForScript(scriptB, bits.slice(headerLen + widthA));
 
   return {
     primary: first,
     secondary: second,
     displayLabel: `${first.normalizedName} + ${second.normalizedName}`,
-    headerBits: bits.slice(0, PAIR_HEADER_BITS),
-    payloadBits: bits.slice(PAIR_HEADER_BITS),
+    headerBits: bits.slice(0, headerLen),
+    payloadBits: bits.slice(headerLen),
     bits: [...bits],
     fields: [
       {
         label: 'Mode',
-        bits: bits.slice(0, TAG_BITS),
-        value: COMBINED_TAG,
-        description: 'Two-name pair (10, A+B = B+A)',
+        bits: tagBits,
+        value: tagValue,
+        description: `Two-name pair (${tagBits.join('')}, A+B = B+A)`,
       },
       {
         label: 'Name 1',
-        bits: bits.slice(2, 8),
+        bits: headA,
         value: lenA,
         description: `${first.normalizedName} (${first.script}, len ${lenA})`,
       },
       ...first.fields.slice(2),
       {
         label: 'Name 2',
-        bits: bits.slice(8, 14),
+        bits: headB,
         value: lenB,
         description: `${second.normalizedName} (${second.script}, len ${lenB})`,
       },
