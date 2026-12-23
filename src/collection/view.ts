@@ -52,7 +52,7 @@ export function createCollectionView(callbacks: CollectionViewCallbacks): Collec
     <div id="collection-grid" class="collection-grid"></div>
     <div id="collection-empty" class="collection-empty" hidden>
       <p class="collection-empty-title">No saved creations yet</p>
-      <p>Design a kolam in <strong>Create</strong> and choose <strong>Save to collection</strong> to keep it here.</p>
+      <p>Create kolam-inspired name art in <strong>Create</strong> and choose <strong>Save to collection</strong> to keep it here.</p>
     </div>
   `;
 

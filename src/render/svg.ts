@@ -106,7 +106,7 @@ export function renderPatternSvg(
 
   const lines: string[] = [];
   lines.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" role="img" aria-label="${escapeXml(`Kolam-inspired pattern for ${pattern.normalizedName}`)}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" role="img" aria-label="${escapeXml(`Kolam-inspired name art for ${pattern.normalizedName}`)}">`,
   );
   lines.push(`  <title>${escapeXml(`Kolam Writer — ${pattern.normalizedName}`)}</title>`);
   lines.push(`  <desc>${escapeXml(descNote)}</desc>`);

@@ -25,6 +25,7 @@ export interface UiStrings {
   readonly symmetryOptions: Readonly<Record<SymmetryMode, string>>;
   readonly oneLineTitle: string;
   readonly oneLineDesc: string;
+  readonly oneLineCollisionNote: string;
   readonly colorLoopsTitle: string;
   readonly colorLoopsDesc: string;
   readonly showDotsTitle: string;
@@ -57,7 +58,7 @@ export interface UiStrings {
 
 const EN: UiStrings = {
   appTitle: 'Kolam Writer',
-  appSubtitle: 'Names woven into kolam-inspired mirror curves',
+  appSubtitle: 'Kolam-inspired name art woven into mirror curves',
   howItWorks: 'How it works',
   emptyTitle: 'Begin with a name',
   emptyText:
@@ -73,7 +74,7 @@ const EN: UiStrings = {
   singlePlaceholder: 'e.g. Kavya, ಕನ್ನಡ, नमस्ते, தமிழ், తెలుగు',
   firstNameLabel: 'First name',
   secondNameLabel: 'Second name',
-  pairHelper: 'Commutative pairing: A + B always yields the exact same kolam as B + A.',
+  pairHelper: 'Commutative pairing: A + B always yields the exact same kolam-inspired name art as B + A.',
   inputHelper:
     'Supports English (A–Z), Kannada, Devanagari, Tamil & Telugu (up to 32 chars, spaces allowed).',
   stripJoiners: 'Remove invisible joiners',
@@ -87,6 +88,8 @@ const EN: UiStrings = {
   },
   oneLineTitle: 'One-line mode',
   oneLineDesc: 'Flips bridges between loops until 1 closed line remains',
+  oneLineCollisionNote:
+    'Note: One-line mode can give two different names the same final pattern (352 of 702 1- & 2-letter English names collide). Default mode keeps them distinct.',
   colorLoopsTitle: 'Color each loop',
   colorLoopsDesc: 'Highlights separate loops and one-line merges',
   showDotsTitle: 'Show pulli dots',
@@ -122,12 +125,12 @@ const EN: UiStrings = {
   downloadAnimSvg: 'Animated SVG',
   downloadPng: 'PNG',
   downloadWebm: 'WebM Video',
-  swappedMsg: 'Swapped — exact same kolam (A + B = B + A)',
+  swappedMsg: 'Swapped — exact same kolam-inspired name art (A + B = B + A)',
   footerNote:
-    'Kolam-inspired generative mirror curves · Pure client-side TypeScript, Canvas & SVG · Offline-ready.',
+    'Kolam-inspired name art (not a traditional practice) · Distinct from muggu, rangoli & pookalam · Pure client-side TypeScript, Canvas & SVG.',
   howTitle: 'How Kolam Writer Works',
   howDisclaimer:
-    'Patterns are kolam-inspired algorithmic mirror curves — inspired by South Indian dot-and-loop aesthetics without claiming to follow every traditional rule.',
+    'Name Art (letters to mirrors) is this app’s own modern method — kolam-inspired name art, not a traditional practice. It is distinct from Tamil kolam, muggu, rangoli, and Kerala pookalam.',
   sandboxHeading: 'Try it yourself: mini mirror sandbox',
   hoverTipHint: 'Tip: hover or click any curve on the canvas to highlight its closed loop.',
 };
@@ -164,6 +167,8 @@ const KN: UiStrings = {
   },
   oneLineTitle: 'ಒಂದು-ಗೆರೆ ವಿಧಾನ',
   oneLineDesc: 'ಎಲ್ಲಾ ಲೂಪ್‌ಗಳನ್ನು ಒಂದೇ ಮುಚ್ಚಿದ ಗೆರೆಯಾಗಿ ಸೇರಿಸುತ್ತದೆ',
+  oneLineCollisionNote:
+    'ಗಮನಿಸಿ: ಒಂದು-ಗೆರೆ ವಿಧಾನದಲ್ಲಿ ಎರಡು ಬೇರೆ ಹೆಸರುಗಳಿಗೆ ಒಂದೇ ಅಂತಿಮ ವಿನ್ಯಾಸ ಬರಬಹುದು (702ರಲ್ಲಿ 352 1- & 2-ಅಕ್ಷರದ ಇಂಗ್ಲಿಷ್ ಹೆಸರುಗಳು ಹೊಂದುತ್ತವೆ).',
   colorLoopsTitle: 'ಪ್ರತಿ ಲೂಪ್‌ಗೆ ಬಣ್ಣ',
   colorLoopsDesc: 'ಬೇರೆಬೇರೆ ಲೂಪ್‌ಗಳನ್ನು ಸುಲಭವಾಗಿ ಗುರುತಿಸಿ',
   showDotsTitle: 'ಪುಲ್ಲಿ ಚುಕ್ಕೆಗಳನ್ನು ತೋರಿಸಿ',
@@ -204,7 +209,7 @@ const KN: UiStrings = {
     'ಕೋಲಂ-ಪ್ರೇರಿತ ಕನ್ನಡಿ ವಕ್ರರೇಖೆಗಳು · TypeScript, Canvas ಮತ್ತು SVG · ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿಯೂ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ.',
   howTitle: 'ಕೋಲಂ ರೈಟರ್ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ',
   howDisclaimer:
-    'ಇವು ಕೋಲಂ-ಪ್ರೇರಿತ ಗಣಿತದ ಕನ್ನಡಿ ವಕ್ರರೇಖೆಗಳು; ಎಲ್ಲಾ ಸಾಂಪ್ರದಾಯಿಕ ನಿಯಮಗಳನ್ನು ಅನುಸರಿಸುತ್ತವೆ ಎಂದು ಹೇಳುವುದಿಲ್ಲ.',
+    'ಇದು ಈ ಆ್ಯಪ್‌ನ ಸ್ವಂತ ವಿಧಾನವಾದ ಕೋಲಂ-ಪ್ರೇರಿತ ಹೆಸರು ಕಲೆ; ಸಾಂಪ್ರದಾಯಿಕ ಪದ್ಧತಿ ಅಲ್ಲ. ಕೋಲಂ, ಮುಗ್ಗು, ರಂಗೋಲಿ ಮತ್ತು ಪೂಕಳಂ ಬೇರೆಬೇರೆ ಸಂಪ್ರದಾಯಗಳು.',
   sandboxHeading: 'ಸ್ವತಃ ಪ್ರಯತ್ನಿಸಿ: ಮಿನಿ ಕನ್ನಡಿ ಸ್ಯಾಂಡ್‌ಬಾಕ್ಸ್',
   hoverTipHint: 'ಸಲಹೆ: ಕ್ಯಾನ್ವಾಸ್ ಮೇಲಿನ ಯಾವುದೇ ಗೆರೆಯನ್ನು ಮುಟ್ಟಿ ಆ ಲೂಪ್‌ನ್ನು ಹೈಲೈಟ್ ಮಾಡಿ.',
 };

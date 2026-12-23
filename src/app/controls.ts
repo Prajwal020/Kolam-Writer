@@ -231,6 +231,7 @@ export function bindAppControls(deps: ControlsDeps): {
     setText('ui-sym-label', t.symmetryLabel);
     setText('ui-oneline-title', t.oneLineTitle);
     setText('ui-oneline-desc', t.oneLineDesc);
+    setText('oneline-collision-note', t.oneLineCollisionNote);
     setText('ui-colorloops-title', t.colorLoopsTitle);
     setText('ui-colorloops-desc', t.colorLoopsDesc);
     setText('ui-dots-title', t.showDotsTitle);
@@ -551,7 +552,7 @@ export function bindAppControls(deps: ControlsDeps): {
       state.currentPattern = null;
       if (combineMode && result.code === 'EMPTY') {
         state.currentError = {
-          message: 'Enter both names to weave a combined kolam.',
+          message: 'Enter both names to generate combined kolam-inspired name art.',
           hasJoiner: false,
         };
       } else {

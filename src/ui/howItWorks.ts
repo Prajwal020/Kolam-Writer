@@ -156,18 +156,22 @@ export function createHowItWorksDrawer(): HowItWorksHandle {
     const s4h = document.createElement('h3');
     s4h.textContent = '4. Stitch loops into one line (optional)';
     const s4p = document.createElement('p');
+    const collisionCaveat =
+      ' Limitation: because bridge flips can merge nearby base grids onto the same 1-loop pattern, one-line mode can give two different names the same final pattern (352 of 702 one- and two-letter English names collide; e.g., BQ & BR). Default multi-loop mode avoids collisions.';
     if (active.oneLine) {
       const steps = new Set(active.flips.map((f) => f.stepIndex)).size;
       const fourFoldSteps = new Set(
         active.flips.filter((f) => f.stepSymmetry === 'four-fold').map((f) => f.stepIndex),
       ).size;
       s4p.textContent =
-        active.flips.length === 0
+        (active.flips.length === 0
           ? 'This pattern was already a single continuous loop — zero flips needed!'
-          : `One-line mode flipped ${active.flips.length} bridge ${active.flips.length === 1 ? 'position' : 'positions'} across ${steps} ${steps === 1 ? 'step' : 'steps'} (${fourFoldSteps} four-fold symmetric) to merge ${active.baseLoopCount} loops into 1. Use "Watch loops merge" below the canvas to step through each flip live!`;
+          : `One-line mode flipped ${active.flips.length} bridge ${active.flips.length === 1 ? 'position' : 'positions'} across ${steps} ${steps === 1 ? 'step' : 'steps'} (${fourFoldSteps} four-fold symmetric) to merge ${active.baseLoopCount} loops into 1. Use "Watch loops merge" below the canvas to step through each flip live!`) +
+        collisionCaveat;
     } else {
       s4p.textContent =
-        'Toggle "One-line mode" to flip positions where two different loops meet (preferring symmetric mirrored groups first, then center-axis sites) until one continuous closed loop remains.';
+        'Toggle "One-line mode" to flip positions where two different loops meet (preferring symmetric mirrored groups first, then center-axis sites) until one continuous closed loop remains.' +
+        collisionCaveat;
     }
     step4.append(s4h, s4p);
 

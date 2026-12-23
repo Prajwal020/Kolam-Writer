@@ -301,8 +301,9 @@ export function createAppDom(root: HTMLElement, initial: ShareState): AppRefs {
                   <span id="ui-oneline-title" class="toggle-title"></span>
                   <span id="ui-oneline-desc" class="toggle-desc"></span>
                 </span>
-                <input id="toggle-oneline" class="toggle-input" type="checkbox" />
+                <input id="toggle-oneline" class="toggle-input" type="checkbox" aria-describedby="oneline-collision-note" />
               </label>
+              <p id="oneline-collision-note" class="input-helper" style="margin:-4px 2px 4px;"></p>
 
               <label class="toggle-item" for="toggle-colorloops">
                 <span class="toggle-copy">

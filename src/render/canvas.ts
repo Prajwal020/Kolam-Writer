@@ -63,7 +63,7 @@ export function formatSubtitle(pattern: KolamPattern): string {
           ? '2-fold symmetric'
           : 'asymmetric';
   const loopLabel = pattern.loopCount === 1 ? '1 loop' : `${pattern.loopCount} loops`;
-  return `kolam-inspired · ${pattern.rows}×${pattern.cols} · ${loopLabel} · ${symLabel}`;
+  return `kolam-inspired name art · ${pattern.rows}×${pattern.cols} · ${loopLabel} · ${symLabel}`;
 }
 
 function traceRoundedRect(
