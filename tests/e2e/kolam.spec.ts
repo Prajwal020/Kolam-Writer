@@ -512,4 +512,72 @@ test.describe('Kolam Writer production-hardening E2E', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('V3.1: Studio editor, Merge Lab, Decoder 7-step trace, Embedded SVG spec, Learn lab, Challenges & axe', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'Run full V3.1 exploration checks on Chrome');
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.goto('/#n=KAVYA&sym=1');
+    await waitForComplete(page);
+
+    // Optional Math Analysis dashboard + bit-to-mirror highlighting
+    await page.locator('#analysis-details summary').click();
+    await expect(page.locator('#analysis-grid')).toContainText('8×8 (64 dots)');
+    await page.locator('#analysis-traces button').first().click();
+    await expect(page.locator('#toggle-mirrors')).toBeChecked();
+
+    // Embedded portable SVG spec round-trip into Decoder
+    await page.check('#toggle-embed-spec');
+    const [specSvgDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-svg-btn'),
+    ]);
+    const specSvgText = readFileSync((await specSvgDl.path())!, 'utf8');
+    expect(specSvgText).toContain('<metadata id="kw-spec">');
+
+    // Decode tab: paste embedded SVG & verify 7-step decode + Beginner/Advanced toggle
+    await page.click('#nav-decode');
+    await expect(page.locator('#decode-panel')).toBeVisible();
+    await page.fill('#decode-input', specSvgText);
+    await page.click('#decode-run-btn');
+    await expect(page.locator('#decode-summary')).toContainText('Decoded: KAVYA');
+    await expect(page.locator('#decode-steps li')).toHaveCount(7);
+    await page.click('#decode-mode-advanced');
+    await expect(page.locator('#decode-steps')).toContainText('Tail-reversed slots');
+    await page.screenshot({ path: join(SHOT_DIR, 'v31-decode-view.png'), fullPage: true });
+    const decAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(decAxe.violations, JSON.stringify(decAxe.violations.map((v) => v.id))).toEqual([]);
+
+    // Studio tab: symmetry-aware editing, Undo/Redo, Strategy Comparison, Auto 1-line & axe
+    await page.click('#nav-studio');
+    await expect(page.locator('#studio-panel')).toBeVisible();
+    await expect(page.locator('#studio-readout')).toContainText('5 loops'); // empty 5x5 => gcd(5,5)=5
+    await page.locator('.studio-site').first().click();
+    await expect(page.locator('#studio-undo-btn')).toBeEnabled();
+    await page.click('#studio-undo-btn');
+    await expect(page.locator('#studio-redo-btn')).toBeEnabled();
+    await page.click('#studio-redo-btn');
+    await page.click('#studio-auto-merge-btn');
+    await expect(page.locator('#studio-readout')).toContainText('1 loop');
+    await page.screenshot({ path: join(SHOT_DIR, 'v31-studio-view.png'), fullPage: true });
+    const stuAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(stuAxe.violations, JSON.stringify(stuAxe.violations.map((v) => v.id))).toEqual([]);
+
+    // Learn tab: interactive experiments + challenge validation & axe
+    await page.click('#nav-learn');
+    await expect(page.locator('#learn-panel')).toBeVisible();
+    await expect(page.locator('#edu-gcd-out')).toContainText('gcd(4, 6) = 2');
+    await page.click('#edu-det-btn');
+    await expect(page.locator('#edu-det-out')).toContainText('Identical across runs!');
+    await page.fill('input[aria-label="Decoded name guess for Decode a Secret Base Grid"]', 'ADA');
+    await page.locator('.learn-card', { hasText: 'Decode a Secret Base Grid' }).locator('button', { hasText: 'Check answer' }).click();
+    await expect(page.locator('.learn-card', { hasText: 'Decode a Secret Base Grid' })).toContainText('Solved!');
+    await page.screenshot({ path: join(SHOT_DIR, 'v31-learn-view.png'), fullPage: true });
+    const learnAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(learnAxe.violations, JSON.stringify(learnAxe.violations.map((v) => v.id))).toEqual([]);
+
+    expect(errors).toEqual([]);
+  });
 });

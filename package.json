@@ -1,7 +1,7 @@
 {
   "name": "kolam-writer",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "description": "Kolam-inspired generative art studio: turn English, Kannada, Devanagari, Tamil, or Telugu names into mirror-curve art with procedural materials, surfaces, presentation mode, local collection, and SVG/PNG/PDF/WebM export.",
   "license": "MIT",

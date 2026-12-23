@@ -2,6 +2,24 @@
 
 All notable changes to **Kolam Writer** are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] — 2026-12-23 (Mathematical Exploration)
+
+### Added
+- **Kolam Decoder** (`src/core/decoding/decoder.ts`, `src/decode/view.ts`): Exact 7-step inverse decoder supporting valid Kolam Writer base grids across all 5 scripts, 4 symmetry modes, compact/extended pairs, and one-line grids when flip history or base grid is supplied. Offers Beginner and Advanced Math toggles and honestly refuses broken orbits, non-zero gap padding (arbitrary custom grids), truncated headers, non-square `C₄`/`D₄` grids, and invalid flips.
+- **Portable Pattern Specification** (`src/core/spec/patternSpec.ts`): Versioned `kw-spec-v1` JSON schema with strict runtime validation (256 KB cap, dimension cap `48`, bit-matrix verification, flip validation, plaintext notice) and CDATA-safe optional SVG `<metadata id="kw-spec">` embedding (`]]>` neutralized).
+- **Manual Mirror Studio & Loop-Merging Lab** (`src/studio/editor.ts`): Adjustable `2×2`–`12×12` square/rectangular dot grid with mouse/touch/keyboard site toggling, symmetry-aware editing (`Direct`, `H-flip`, `V-flip`, `180°`, `D₂`, `C₄`, `D₄` with square-grid validation), live curve recomputation, Undo/Redo, seeded random generation, bridge highlighting, merge strategy comparison (symmetry-preserving vs center-first vs row-major greedy), individual merge step reverts, SVG/JSON export, and Send to Decoder.
+- **Mathematical Analysis Dashboard** (`src/core/analysis/metrics.ts`): Collapsible panel inside `Create` reporting grid/dots/sites/active mirrors/density/orbits/header/payload/capacity/utilization/loops/loop lengths/curve length/requested-vs-achieved symmetry/flips, with interactive character-to-orbit mirror highlighting on the live Canvas.
+- **Educational Laboratory & Challenges** (`src/education/view.ts`, `src/core/challenges/challenges.ts`): 9 live experiments (binary encoding, prefix-free codes, `gcd(m, n)`, mirror bounces, `D₂`/`C₄`/`D₄` symmetry, graph cycles, Union-Find stepper, cubic Bézier handles vs polyline, determinism) plus 6 deterministic engine-validated puzzles explicitly distinguishing `proven optimal` vs `any valid` solutions with local completion tracking.
+- **Tests:** Added `src/__tests__/v31.test.ts` (6 tests) and Playwright E2E + axe WCAG 2.2 AA verification across Studio, Decode, and Learn (`75` Vitest tests passing, `0` axe violations).
+
+### Fixed
+- **Studio SVG ARIA:** Changed `<svg id="studio-svg">` from `role="img"` to `role="group"` so interactive focusable mirror-site buttons pass WCAG 4.1.2 / axe `nested-interactive`.
+
+### Release Notes (for GitHub Release `v3.1.0`)
+> Kolam Writer **V3.1 — Mathematical Exploration** adds a 7-step Kolam Decoder, `kw-spec-v1` portable JSON & optional SVG `<metadata>` specs, an interactive symmetry-aware Manual Mirror Studio & Loop-Merging Lab, an optional Mathematical Analysis & Bit-Trace dashboard with live Canvas orbit highlighting, 9 interactive math/CS experiments, and 6 deterministic engine-validated challenges.
+
+---
+
 ## [3.0.0] — 2026-12-23 (Artistic Experience)
 
 ### Added
