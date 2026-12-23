@@ -18,6 +18,7 @@ import {
 } from '../core';
 import {
   buildPrintableGuideSvg,
+  computePrintLayout,
   fromMillimetres,
   mmToPoints,
   toMillimetres,
@@ -119,5 +120,35 @@ describe('V4.0 Cultural Heritage & Traditional Art', () => {
       mode: 'monochrome',
     });
     expect(mono).toContain('stroke="#111111"');
+  });
+
+  it.each([
+    ['a4', 1, 'mm', 5, true, false],
+    ['a4', 0.75, 'in', 19.05, false, false],
+    ['a4', 5, 'cm', 40, true, false],
+    ['a4', 40, 'mm', 182 / 7, false, true],
+    ['letter', 2, 'in', 187.9 / 7, true, true],
+  ] as const)('prints %s at %s %s with physical limits and page fit', (paper, spacingValue, unit, expected, limited, scaledToFit) => {
+    const pattern = generateSikkuInterpretation(scaledToFit ? 7 : 3);
+    const options = { paper, spacingValue, unit, mode: 'dots-only' } as const;
+    const layout = computePrintLayout(pattern, options);
+    expect(layout).toMatchObject({ limited, scaledToFit });
+    expect(layout.effectiveSpacingMm).toBeCloseTo(expected, 6);
+    const svg = buildPrintableGuideSvg(pattern, options);
+    expect(svg).toContain(`Dot spacing ≈ ${expected.toFixed(2)} mm`);
+    // The viewBox is in mm. Measure the first pair of printed dots independently.
+    const xs = [...svg.matchAll(/<circle cx="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(Math.abs(xs[1]! - xs[0]! - expected)).toBeLessThan(0.011);
+  });
+
+  it('measures radial spacing from the centre to the first ring in both radial families', () => {
+    for (const pattern of [generateKeralaPookalam(4), generateKarnatakaRangoli(8)]) {
+      const svg = buildPrintableGuideSvg(pattern, {
+        paper: 'a4', spacingValue: 18, unit: 'mm', mode: 'dots-only',
+      });
+      expect(svg).toContain('Radial ring spacing ≈ 18.00 mm');
+      const ys = [...svg.matchAll(/<circle cx="[\d.]+" cy="([\d.]+)"/g)].map((m) => Number(m[1]));
+      expect(ys[0]! - ys[1]!).toBeCloseTo(18, 2);
+    }
   });
 });

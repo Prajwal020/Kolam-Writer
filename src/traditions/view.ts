@@ -21,10 +21,12 @@ import {
 import { triggerDownload } from '../render';
 import {
   buildPrintableGuideSvg,
+  computePrintLayout,
   fromMillimetres,
-  toMillimetres,
+  printSpacingLabel,
   type LengthUnit,
   type PaperSize,
+  type PrintGuideOptions,
   type PrintSheetMode,
 } from './printGuide';
 
@@ -213,8 +215,8 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
             </label>
           </div>
           <div class="custom-dim-row">
-            <label class="field-label" style="font-size:0.78rem;">Dot spacing
-              <input id="print-spacing" class="text-input text-input-sm" type="number" step="0.5" min="0.5" max="40" value="18" />
+            <label class="field-label" style="font-size:0.78rem;"><span id="print-spacing-label">Dot spacing</span>
+              <input id="print-spacing" class="text-input text-input-sm" type="number" step="any" min="0" required value="18" aria-describedby="print-conversion" />
             </label>
             <label class="field-label" style="font-size:0.78rem;">Unit
               <select id="print-unit" class="text-input text-input-sm">
@@ -224,7 +226,7 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
               </select>
             </label>
           </div>
-          <p id="print-conversion" class="input-helper"></p>
+          <p id="print-conversion" class="input-helper" role="status"></p>
           <button type="button" id="print-download-svg" class="btn btn-primary btn-sm">Download Printable SVG Sheet</button>
           <p class="input-helper">Includes a 50 mm calibration bar. Scaled for hand drawing on paper — CNC/embroidery tolerances are not guaranteed.</p>
         </div>
@@ -282,6 +284,7 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
   const paperSel = section.querySelector<HTMLSelectElement>('#print-paper')!;
   const modeSel = section.querySelector<HTMLSelectElement>('#print-mode')!;
   const spacingInp = section.querySelector<HTMLInputElement>('#print-spacing')!;
+  const spacingLabel = section.querySelector<HTMLSpanElement>('#print-spacing-label')!;
   const unitSel = section.querySelector<HTMLSelectElement>('#print-unit')!;
   const convEl = section.querySelector<HTMLParagraphElement>('#print-conversion')!;
   const printBtn = section.querySelector<HTMLButtonElement>('#print-download-svg')!;
@@ -299,16 +302,36 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
     tutPlay.textContent = 'Step Tutorial';
   }
 
+  function printOptions(): PrintGuideOptions {
+    return {
+      paper: paperSel.value as PaperSize,
+      spacingValue: spacingInp.valueAsNumber,
+      unit: unitSel.value as LengthUnit,
+      mode: modeSel.value as PrintSheetMode,
+    };
+  }
+
   function updateConversion(): void {
-    const val = Number(spacingInp.value) || 18;
-    const unit = unitSel.value as LengthUnit;
-    const mm = toMillimetres(val, unit);
-    convEl.textContent = `= ${mm.toFixed(1)} mm · ${fromMillimetres(mm, 'cm').toFixed(2)} cm · ${fromMillimetres(mm, 'in').toFixed(2)} in`;
+    const opts = printOptions();
+    const valid = Number.isFinite(opts.spacingValue) && opts.spacingValue > 0;
+    printBtn.disabled = !valid;
+    spacingLabel.textContent = printSpacingLabel(activePattern);
+    if (!valid) {
+      convEl.textContent = 'Enter a spacing greater than zero.';
+      return;
+    }
+    const layout = computePrintLayout(activePattern, opts);
+    const mm = layout.effectiveSpacingMm;
+    const message = `Printed spacing ≈ ${mm.toFixed(2)} mm · ${fromMillimetres(mm, 'cm').toFixed(2)} cm · ${fromMillimetres(mm, 'in').toFixed(2)} in.` +
+      (layout.limited ? ' Spacing is limited to 5–40 mm before fitting.' : '') +
+      (layout.scaledToFit ? ' Reduced to fit the paper.' : '');
+    if (convEl.textContent !== message) convEl.textContent = message;
   }
 
   function renderActive(): void {
     const info = REGIONAL_TRADITIONS.find((t) => t.id === activeFamily)!;
     activePattern = buildPatternForFamily(activeFamily, Number(sliderEl.value));
+    updateConversion();
     titleEl.textContent = activePattern.title;
     badgeEl.textContent = info.authenticityLabel;
     summaryEl.textContent = info.summary;
@@ -406,13 +429,9 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
 
   spacingInp.addEventListener('input', updateConversion);
   unitSel.addEventListener('change', updateConversion);
+  paperSel.addEventListener('change', updateConversion);
   printBtn.addEventListener('click', () => {
-    const svg = buildPrintableGuideSvg(activePattern, {
-      paper: paperSel.value as PaperSize,
-      spacingValue: Number(spacingInp.value) || 18,
-      unit: unitSel.value as LengthUnit,
-      mode: modeSel.value as PrintSheetMode,
-    });
+    const svg = buildPrintableGuideSvg(activePattern, printOptions());
     triggerDownload(
       new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
       `kolam-guide-${activePattern.family}-${paperSel.value}.svg`,
@@ -500,7 +519,6 @@ export function createTraditionsView(callbacks: TraditionsCallbacks): HTMLElemen
     colWrap.append(card);
   }
 
-  updateConversion();
   renderActive();
   return section;
 }

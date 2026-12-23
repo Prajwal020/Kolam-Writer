@@ -41,17 +41,15 @@ export interface PrintGuideOptions {
   readonly mode: PrintSheetMode;
 }
 
-/**
- * Generates a physically scaled SVG drawing guide in exact millimetres (`width="210mm" height="297mm"`),
- * with a 50 mm verification scale bar and clear honest instructions for hand-drawing on paper.
- */
-export function buildPrintableGuideSvg(
+/** Keep the on-screen measurement and the physical SVG geometry in sync. */
+export function computePrintLayout(
   pattern: TraditionalPattern,
   opts: PrintGuideOptions,
-): string {
+) {
   const paper = PAPER_DIMENSIONS_MM[opts.paper];
-  const spacingMm = Math.max(5, Math.min(40, toMillimetres(opts.spacingValue, opts.unit)));
-  // In TraditionalDotGrid coordinates, adjacent dots sit 2 logical units apart.
+  const requestedMm = toMillimetres(opts.spacingValue, opts.unit);
+  const spacingMm = Math.max(5, Math.min(40, requestedMm));
+  // One grid interval or one radial step spans two logical units.
   const mmPerUnit = spacingMm / 2;
 
   const availW = paper.width - 28;
@@ -66,6 +64,24 @@ export function buildPrintableGuideSvg(
   const ox = (paper.width - drawW) / 2;
   const oy = 32 + (availH - drawH) / 2;
 
+  return {
+    paper, effectiveSpacingMm, effectiveMmPerUnit, drawW, drawH, ox, oy,
+    limited: spacingMm !== requestedMm,
+    scaledToFit: fitScale < 1,
+  };
+}
+
+export function printSpacingLabel(pattern: TraditionalPattern): string {
+  return pattern.dotGrid.kind === 'radial-rings' ? 'Radial ring spacing' : 'Dot spacing';
+}
+
+/** Generate a physical-size SVG drawing guide with a 50 mm verification bar. */
+export function buildPrintableGuideSvg(
+  pattern: TraditionalPattern,
+  opts: PrintGuideOptions,
+): string {
+  const { paper, effectiveSpacingMm, effectiveMmPerUnit, drawW, drawH, ox, oy } =
+    computePrintLayout(pattern, opts);
   const isMono = opts.mode === 'monochrome' || opts.mode === 'dots-only';
   const strokeColor = isMono ? '#111111' : '#5e1b14';
   const dotColor = isMono ? '#111111' : '#82271e';
@@ -79,7 +95,7 @@ export function buildPrintableGuideSvg(
     `  <text x="${paper.width / 2}" y="14" text-anchor="middle" font-family="Georgia, serif" font-size="6.2" font-weight="700" fill="#1a1a1a">${escapeXml(pattern.title)} — Printable Drawing Guide</text>`,
   );
   lines.push(
-    `  <text x="${paper.width / 2}" y="20.5" text-anchor="middle" font-family="sans-serif" font-size="3.1" fill="#555555">${escapeXml(`${pattern.label} · ${pattern.dotGrid.label} · Dot spacing ≈ ${effectiveSpacingMm.toFixed(1)} mm (${(effectiveSpacingMm / 25.4).toFixed(2)} in)`)}</text>`,
+    `  <text x="${paper.width / 2}" y="20.5" text-anchor="middle" font-family="sans-serif" font-size="3.1" fill="#555555">${escapeXml(`${pattern.label} · ${pattern.dotGrid.label} · ${printSpacingLabel(pattern)} ≈ ${effectiveSpacingMm.toFixed(2)} mm (${fromMillimetres(effectiveSpacingMm, 'in').toFixed(2)} in)`)}</text>`,
   );
 
   // Subtle dashed reference box

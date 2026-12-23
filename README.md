@@ -102,6 +102,12 @@ Every typical and worst-case generation/export/hit-test completes under a 16 ms 
 
 ---
 
+## Printing a drawing guide
+
+In **Traditions**, choose A4 or US Letter, then enter a positive spacing in mm, cm, or inches. The guide limits the spacing to 5–40 mm and reduces it further if needed to fit the page. Check **Printed spacing** before downloading. For example, a 7×7 Sikku grid requested at 40 mm prints at 26.00 mm on A4.
+
+For Karnataka Rangoli and Kerala Pookalam, **Radial ring spacing** measures the distance between successive rings along a radius. The distance between neighboring dots varies from ring to ring. Print the SVG at 100% scale and check the 50 mm calibration bar with a ruler.
+
 ## Cultural Sources & Research Limitations (V4.0)
 
 - **Siromoney, G., Siromoney, R., & Krithivasan, K. (1974).** *"Array grammars and kolam."* *Computer Graphics and Image Processing*, Vol. 3, Issue 1, pp. 63–82.
@@ -130,7 +136,7 @@ Every typical and worst-case generation/export/hit-test completes under a 16 ms 
 npm install                  # install dev dependencies (TypeScript, Vite, Vitest, Playwright, axe)
 npm run dev                  # start Vite dev server (usually http://localhost:5173/)
 npx tsc --noEmit             # strict TypeScript type-check
-npm test                     # run all 79 Vitest unit, maths, V3.0/V3.1/V4.0 & SW tests
+npm test                     # run Vitest unit, maths, print layout & service worker tests
 npm run build                # type-check + production build into dist/ with SW precache injection
 node scripts/verify-dist.mjs # smoke-check dist/ HTML, bundles, manifest, icons & SW precache list
 npm run test:e2e             # run Playwright + axe E2E suite against preview of dist/

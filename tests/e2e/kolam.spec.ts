@@ -2,9 +2,19 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { generateKolam } from '../../src/core/generate';
+import { sampleCubicBezier } from '../../src/core/geometry';
+import { computeLayout } from '../../src/render/layout';
+import { hexToRgb } from '../../src/render/materials/prng';
+import { THEMES } from '../../src/render/themes';
 
 const SHOT_DIR = join(process.cwd(), 'tests', 'e2e', 'screenshots');
 mkdirSync(SHOT_DIR, { recursive: true });
+
+// Run the full suite on local Chrome and CI's bundled Chromium.
+function isPrimaryProject(name: string): boolean {
+  return name === 'chrome' || name === 'chromium';
+}
 
 function readPngDimensions(buf: Buffer): { width: number; height: number } {
   // Verify PNG signature
@@ -276,7 +286,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
     });
 
     // WebM video export check: must either produce a valid EBML WebM (>1 KB) or fail gracefully (never download a broken stub)
-    if (testInfo.project.name === 'chrome' && (await page.locator('#download-webm-btn').isEnabled())) {
+    if (isPrimaryProject(testInfo.project.name) && (await page.locator('#download-webm-btn').isEnabled())) {
       await page.click('[data-speed="4"]');
       const outcome = await Promise.all([
         page.click('#download-webm-btn'),
@@ -320,7 +330,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
       );
       expect(overflow, `horizontal overflow at ${vp.width}x${vp.height}`).toBeLessThanOrEqual(1);
 
-      if (testInfo.project.name === 'chrome' && vp.width === 375 && vp.height === 812) {
+      if (isPrimaryProject(testInfo.project.name) && vp.width === 375 && vp.height === 812) {
         await page.screenshot({ path: join(SHOT_DIR, 'mobile-375-single.png'), fullPage: true });
       }
     }
@@ -356,7 +366,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
   });
 
   test('service worker: fresh install, cache isolation, obsolete cleanup, offline start & SVG export, online recovery', async ({ browser, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chrome', 'Run full SW lifecycle test on primary Chrome project');
+    test.skip(!isPrimaryProject(testInfo.project.name), 'Run full SW lifecycle on the primary project');
 
     const context = await browser.newContext({ baseURL });
     const page = await context.newPage();
@@ -420,7 +430,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
   });
 
   test('V3.0: materials, surfaces, keepsake card, transparent PNG, PDF, presentation mode, collection & axe', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chrome', 'Run full V3.0 visual & export checks on Chrome');
+    test.skip(!isPrimaryProject(testInfo.project.name), 'Run V3.0 visual & export checks on the primary project');
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -514,7 +524,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
   });
 
   test('V3.1: Studio editor, Merge Lab, Decoder 7-step trace, Embedded SVG spec, Learn lab, Challenges & axe', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chrome', 'Run full V3.1 exploration checks on Chrome');
+    test.skip(!isPrimaryProject(testInfo.project.name), 'Run V3.1 exploration checks on the primary project');
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -582,7 +592,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
   });
 
   test('V4.0: Traditions regional families, tutorials, printable A4 guide, mobile nav & axe', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chrome', 'Run full V4.0 heritage checks on Chrome');
+    test.skip(!isPrimaryProject(testInfo.project.name), 'Run V4.0 heritage checks on the primary project');
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -639,34 +649,107 @@ test.describe('Kolam Writer production-hardening E2E', () => {
     expect(errors).toEqual([]);
   });
 
-  test('regression: Color each loop updates canvas visibly across vector, turmeric-kumkum, and gold-foil', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chrome', 'Run visual pixel regression on Chrome');
+  test('print preview tracks the exported spacing, paper, grid and units', async ({ page }) => {
+    await page.goto('/');
+    await page.click('#nav-traditions');
+    const spacing = page.locator('#print-spacing');
+    const preview = page.locator('#print-conversion');
+    await expect(spacing).toHaveAccessibleName('Dot spacing');
+    await spacing.fill('');
+    await expect(page.locator('#print-download-svg')).toBeDisabled();
+    await spacing.fill('1');
+    await expect(preview).toContainText('5.00 mm');
+    await expect(preview).toContainText('limited');
+    await page.selectOption('#print-unit', 'in');
+    await expect(preview).toContainText('25.40 mm');
+    await spacing.fill('2');
+    await expect(preview).toContainText('36.40 mm');
+    await expect(preview).toContainText('Reduced to fit');
+    await page.selectOption('#print-paper', 'letter');
+    await expect(preview).toContainText('37.58 mm');
+    await page.locator('#trad-param-slider').fill('7');
+    await expect(preview).toContainText('26.84 mm');
+    await page.click('[data-trad="kerala-pookalam"]');
+    await expect(spacing).toHaveAccessibleName('Radial ring spacing');
+    await expect(preview).toContainText('17.08 mm');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#print-download-svg'),
+    ]);
+    expect(readFileSync((await download.path())!, 'utf8')).toContain('Radial ring spacing ≈ 17.08 mm');
+    await page.click('[data-trad="tamil-sikku"]');
+    await expect(spacing).toHaveAccessibleName('Dot spacing');
+    await expect(preview).toContainText('26.84 mm');
+  });
+
+  test('regression: Color each loop and hover use the assigned palette across materials', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/#n=KAVYA&sym=1');
+    await page.goto('/#n=KAVYA&sm=d2&br=none&cap=0&th=rice-red');
     await waitForComplete(page);
+
+    const result = generateKolam('KAVYA', { symmetryMode: 'd2' });
+    if (!result.ok) throw new Error(result.error);
+    const layout = computeLayout(result.pattern, 'none', false);
+    // Sample away from crossings on two distinct loops (mint and blue).
+    const probes = [2, 4].map((id) => {
+      const loop = result.pattern.geometry.loops.find((l) => l.id === id)!;
+      const pt = sampleCubicBezier(loop.segments[0]!, 0.5);
+      return {
+        x: (layout.patternRect.x + pt.x * layout.scale) / layout.width,
+        y: (layout.patternRect.y + pt.y * layout.scale) / layout.height,
+        color: hexToRgb(THEMES['rice-red'].loopPalette[id]!),
+      };
+    });
+    const canvas = page.locator('canvas#kolam-canvas');
+    const tooltip = page.locator('#loop-tooltip');
+    const toggle = page.locator('#toggle-colorloops');
+    const paletteMatches = () => canvas.evaluate((el: HTMLCanvasElement, points) => {
+      const ctx = el.getContext('2d')!;
+      return points.map(({ x, y, color }) => {
+        // Inspect a short stretch of stroke so foil glints cannot hide the base tint.
+        const radius = Math.round(el.width * 0.02);
+        const pixels = ctx.getImageData(
+          Math.round(x * el.width) - radius, Math.round(y * el.height) - radius,
+          2 * radius + 1, 2 * radius + 1,
+        ).data;
+        let matches = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (Math.abs(pixels[i]! - color.r) <= 24 &&
+              Math.abs(pixels[i + 1]! - color.g) <= 24 &&
+              Math.abs(pixels[i + 2]! - color.b) <= 24) matches++;
+        }
+        return matches >= 4;
+      });
+    }, probes);
 
     for (const mat of ['vector', 'turmeric-kumkum', 'gold-foil'] as const) {
       await page.click(`[data-material="${mat}"]`);
-      // Capture OFF state
-      if (await page.locator('#toggle-colorloops').isChecked()) {
-        await page.click('#toggle-colorloops');
-      }
+      await toggle.uncheck();
       await waitForComplete(page);
-      const offShot = await page.locator('#kolam-canvas').screenshot();
-
-      // Toggle ON and verify canvas visibly changes
-      await page.click('#toggle-colorloops');
-      await expect(page.locator('#toggle-colorloops')).toBeChecked();
+      await canvas.scrollIntoViewIfNeeded();
+      const box = (await canvas.boundingBox())!;
+      const target = probes[0]!;
+      await page.mouse.move(0, 0);
+      expect(await paletteMatches(), `${mat} default`).toEqual([false, false]);
+      await canvas.hover({ position: { x: box.width * target.x, y: box.height * target.y } });
+      await expect(tooltip).toContainText('Loop 3 of');
+      expect(await paletteMatches(), `${mat} hover`).toEqual([true, false]);
+      await page.mouse.move(0, 0);
+      await expect(tooltip).toBeHidden();
+      expect(await paletteMatches(), `${mat} pointer leave`).toEqual([false, false]);
+      await toggle.check();
       await waitForComplete(page);
-      const onShot = await page.locator('#kolam-canvas').screenshot();
+      expect(await paletteMatches(), `${mat} colored loops`).toEqual([true, true]);
 
-      expect(Buffer.compare(onShot, offShot), `colorLoops had no effect for material ${mat}`).not.toBe(0);
-
-      if (mat === 'turmeric-kumkum' || mat === 'gold-foil') {
-        await page.locator('#kolam-canvas').screenshot({
+      if (isPrimaryProject(testInfo.project.name) && mat !== 'vector') {
+        await canvas.screenshot({
           path: join(SHOT_DIR, `fix-colorloops-${mat}.png`),
         });
       }
+      await canvas.hover({ position: { x: box.width * target.x, y: box.height * target.y } });
+      expect(await paletteMatches(), `${mat} dims other loops`).toEqual([true, false]);
+      await page.mouse.move(0, 0);
+      expect(await paletteMatches(), `${mat} restores other loops`).toEqual([true, true]);
     }
   });
 });
