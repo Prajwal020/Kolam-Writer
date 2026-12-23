@@ -2,6 +2,29 @@
 
 All notable changes to **Kolam Writer** are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] — 2026-12-23 (Artistic Experience)
+
+### Added
+- **Procedural drawing materials** (`src/render/materials/`): 7 deterministic seeded stroke renderers decoupled strictly from the mathematical cubic Bézier geometry — Clean Vector, Rice Flour Powder, Hand Chalk, Turmeric & Kumkum, Coloured Rangoli Sand, Embossed Gold Foil, and Ink & Nib — plus adjustable texture density (`25%–200%`) and 4 render quality presets (`Low`, `Balanced`, `High`, `Export`).
+- **Independent surface system** (`src/render/surfaces/`): 10 procedural textures with LRU offscreen canvas caching — Theme Floor (classic v2), Red Oxide, Terracotta Clay, Temple Courtyard Stone, Dark Polished Granite, Chalkboard Slate, Handmade Cotton Paper, Warm Sandstone, Warm Teak Wood, and Indigo Dyed Textile — plus automatic light/dark palette contrast resolution and subtle studio lighting (`src/render/effects/lighting.ts`).
+- **Enhanced drawing-tip animations:** 5 animation tip styles (`Geometric`, `Powder`, `Chalk`, `Ink`, `Gold`) preserving Play/Pause/Replay/scrub/speed, `runToken` guards, background tab handling, and `prefers-reduced-motion`.
+- **Immersive Presentation Mode** (`src/presentation/presenter.ts`): Distraction-free full-screen view accessible via the `Present` button or shareable `#...&present=1` URLs, with recipient/combined name, occasion, message, sender, Replay, Copy Presentation Link, muted-by-default sound toggle, Fullscreen toggle (feature-detected), and `Escape` exit.
+- **Personalized Keepsake Composition Editor:** Extended aspect presets to `1:1`, `4:5`, `9:16`, `16:9`, `A4 Print`, and bounded `Custom` (`320–4000 px`), with optional occasion, sender, wrapped multilingual message, caption placement (`bottom`, `top`, `none`), and typography (`editorial`, `serif`, `sans`).
+- **Premium exports & zero-dep PDF writer** (`src/render/pdf.ts`, `src/render/export.ts`): Export scopes (`Full card`, `Artwork + caption`, `Artwork only`, `Transparent`), resolution presets (`Standard`, `HD`, `Print 300 DPI` capped at 4096 px / 16M px), Transparent RGBA PNG, and zero-dependency PDF 1.4 export (with exact xref byte offsets and A4 MediaBox). Clear UI & SVG `<desc>` notes distinguish clean vector SVG from textured raster PNG/PDF.
+- **Optional Web Audio sound design** (`src/app/audio.ts`): Pure procedural Web Audio foley (`Powder`, `Chalk`, `Paper`, `Ambience`) with volume slider — muted by default, zero external audio assets, never autoplays.
+- **Local Artistic Collection** (`src/collection/`): Compact versioned `localStorage` gallery (`kw-collection-v1`) supporting save, thumbnails, search, favourites filter, rename, duplicate, delete, reopen, present, and schema-validated JSON import/export with graceful handling of quota limits, corrupted JSON, and blocked storage.
+- **V3.0 tests:** Added `src/__tests__/v3.test.ts` (7 tests) and expanded Playwright E2E + axe WCAG 2.2 AA verification covering materials, determinism, keepsake card, transparent PNG (`colorType = 6`), A4 PDF, presentation mode, and local collection.
+
+### Fixed
+- **Framing summary i18n label:** Updated `sectionFraming` so `applyLanguage` keeps the `<summary>` heading `"Keepsake Card & Composition"` consistent across locales.
+- **Granite/stone procedural texture smoothness:** Replaced low-frequency square grid patches with soft overlapping radial mineral clouds to remove visible tiling seams.
+- **Surface grid balance & message spacing:** Adjusted desktop surface buttons to 3 columns and added extra vertical breathing room between wrapped keepsake messages and the name caption.
+
+### Release Notes (for GitHub Release `v3.0.0`)
+> Kolam Writer **V3.0 — Artistic Experience** introduces 7 deterministic procedural drawing materials, 10 offscreen-cached surfaces, subtle studio lighting, 5 animation tip styles, shareable Presentation Mode (`#...&present=1`), keepsake cards (`9:16`, `A4`, `Custom` with wrapped multilingual messages), transparent PNG, zero-dependency A4 Print PDF export, optional muted-by-default Web Audio foley, and a private browser-local Collection with JSON backup/restore. Zero runtime dependencies and 100% backwards-compatible with v1/v2 patterns and share links.
+
+---
+
 ## [2.0.1] — 2026-12-23 (Production Hardening)
 
 ### Fixed

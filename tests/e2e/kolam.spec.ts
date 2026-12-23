@@ -22,6 +22,12 @@ async function waitForComplete(page: Page): Promise<void> {
   await expect(page.locator('#progress-label')).toHaveText('100%', { timeout: 12_000 });
 }
 
+async function ensureFramingOpen(page: Page): Promise<void> {
+  const details = page.locator('details', { has: page.locator('#ui-section-framing') });
+  const isOpen = await details.evaluate((el) => (el as HTMLDetailsElement).open);
+  if (!isOpen) await page.click('#ui-section-framing');
+}
+
 test.describe('Kolam Writer production-hardening E2E', () => {
   test('Bugs 1-3: hidden inputs, joiner button scoping, mode switching, ARIA, swap, and samples', async ({ page }) => {
     const errors: string[] = [];
@@ -148,6 +154,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
     await expect(page.locator('#progress-label')).toHaveText('50%');
 
     // Space and r inside inputs must NOT trigger playback shortcuts
+    await ensureFramingOpen(page);
     await page.focus('#occasion-input');
     await page.keyboard.type('For r space');
     await expect(page.locator('#progress-label')).toHaveText('50%');
@@ -155,10 +162,10 @@ test.describe('Kolam Writer production-hardening E2E', () => {
 
     // Open How it works drawer and test interactive mini sandbox
     await page.click('#open-how-btn');
-    await expect(page.locator('[role="dialog"]')).toBeVisible();
+    await expect(page.locator('.drawer-dialog')).toBeVisible();
     await page.screenshot({ path: join(SHOT_DIR, 'desktop-how-it-works.png') });
     await page.keyboard.press('Escape');
-    await expect(page.locator('[role="dialog"]')).toBeHidden();
+    await expect(page.locator('.drawer-dialog')).toBeHidden();
 
     expect(errors).toEqual([]);
     await context.close();
@@ -187,6 +194,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
     await expect(page.locator('#ui-app-title')).toHaveText('ಕೋಲಂ ರೈಟರ್');
     await expect(page.locator('#pair-a-input')).toHaveValue('தமிழ்');
     await expect(page.locator('#pair-b-input')).toHaveValue('తెలుగు');
+    await ensureFramingOpen(page);
     await expect(page.locator('[data-aspect="4:5"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-border="diya"]')).toHaveAttribute('aria-pressed', 'true');
     await waitForComplete(page);
@@ -251,6 +259,7 @@ test.describe('Kolam Writer production-hardening E2E', () => {
     expect(readPngDimensions(pngBuf)).toEqual({ width: 1440, height: 1800 });
 
     // 16:9 wide card + long Indic caption screenshot & PNG check
+    await ensureFramingOpen(page);
     await page.click('[data-aspect="16:9"]');
     await page.click('[data-border="mango"]');
     await page.fill('#occasion-input', 'ಶುಭಾಶಯಗಳು · Happy New Year 2027');
@@ -408,5 +417,99 @@ test.describe('Kolam Writer production-hardening E2E', () => {
     await expect(page.locator('#ui-app-title')).toHaveText('Kolam Writer');
 
     await context.close();
+  });
+
+  test('V3.0: materials, surfaces, keepsake card, transparent PNG, PDF, presentation mode, collection & axe', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chrome', 'Run full V3.0 visual & export checks on Chrome');
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.goto('/#n=KAVYA&br=peacock&mat=rice-flour&surf=red-oxide');
+    await waitForComplete(page);
+    await page.screenshot({ path: join(SHOT_DIR, 'v3-rice-flour-red-oxide.png') });
+
+    // Switch to Gold Foil on Dark Granite + D4 mandala
+    await page.click('[data-symmetry="d4"]');
+    await page.click('[data-material="gold-foil"]');
+    await page.click('[data-surface="dark-granite"]');
+    await waitForComplete(page);
+    const goldShotA = await page.locator('#kolam-canvas').screenshot();
+    // Deterministic texture check: re-clicking same surface/material yields identical pixels
+    await page.click('[data-material="vector"]');
+    await page.click('[data-material="gold-foil"]');
+    await waitForComplete(page);
+    const goldShotB = await page.locator('#kolam-canvas').screenshot();
+    expect(Buffer.compare(goldShotA, goldShotB)).toBe(0);
+    await page.screenshot({ path: join(SHOT_DIR, 'v3-gold-foil-dark-granite.png') });
+
+    // Ink on Handmade Cotton Paper with keepsake card (A4 + occasion + sender + Kannada message)
+    await page.click('[data-material="ink-paper"]');
+    await page.click('[data-surface="handmade-paper"]');
+    await ensureFramingOpen(page);
+    await page.click('[data-aspect="a4"]');
+    await page.fill('#occasion-input', 'Happy Diwali 2026');
+    await page.fill('#sender-input', 'With love, Ananya');
+    await page.fill('#message-input', 'ಶುಭಾಶಯಗಳು · May your home be bright and peaceful.');
+    await waitForComplete(page);
+    await page.screenshot({ path: join(SHOT_DIR, 'v3-ink-handmade-paper.png') });
+
+    // Transparent PNG export (RGBA colorType === 6)
+    const [transDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-transparent-btn'),
+    ]);
+    expect(transDl.suggestedFilename()).toContain('-transparent');
+    const transBuf = readFileSync((await transDl.path())!);
+    expect(readPngDimensions(transBuf).width).toBeGreaterThan(1000);
+    expect(transBuf[25]).toBe(6); // PNG IHDR color type 6 = RGBA
+
+    // Print PDF export (valid PDF 1.4 A4)
+    const [pdfDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#download-pdf-btn'),
+    ]);
+    expect(pdfDl.suggestedFilename()).toMatch(/\.pdf$/);
+    const pdfBuf = readFileSync((await pdfDl.path())!);
+    const pdfText = pdfBuf.toString('latin1');
+    expect(pdfText.startsWith('%PDF-1.4\n')).toBe(true);
+    expect(pdfText).toContain('/MediaBox [0 0 595.28 841.89]');
+    expect(pdfText.trimEnd().endsWith('%%EOF')).toBe(true);
+
+    // Save to Local Collection, inspect Collection view, favourite, duplicate, delete & axe check
+    await page.click('#save-collection-btn');
+    await expect(page.locator('#share-toast')).toContainText('Collection');
+    await page.click('#nav-collection');
+    await expect(page.locator('#collection-panel')).toBeVisible();
+    await expect(page.locator('#workspace-main')).toBeHidden();
+    await expect(page.locator('.collection-card')).toHaveCount(1);
+    await page.screenshot({ path: join(SHOT_DIR, 'v3-collection-view.png'), fullPage: true });
+
+    const colAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(colAxe.violations, JSON.stringify(colAxe.violations.map((v) => v.id))).toEqual([]);
+
+    await page.locator('.icon-star').first().click();
+    await page.click('#collection-fav-filter');
+    await expect(page.locator('.collection-card')).toHaveCount(1);
+    await page.click('#collection-fav-filter');
+    await page.locator('.collection-card button', { hasText: 'Duplicate' }).first().click();
+    await expect(page.locator('.collection-card')).toHaveCount(2);
+    await page.locator('.collection-card button', { hasText: 'Delete' }).first().click();
+    await expect(page.locator('.collection-card')).toHaveCount(1);
+
+    // Direct shareable presentation-mode link opens overlay with muted sound by default
+    await page.goto('/#n=KAVYA&mat=gold-foil&surf=dark-granite&br=diya&occ=With+Love&msg=Bright+blessings&from=Ananya&present=1');
+    await expect(page.locator('#presentation-overlay')).toBeVisible();
+    await expect(page.locator('#present-sound-btn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#present-name')).toHaveText('KAVYA');
+    await expect(page.locator('#present-message')).toContainText('Bright blessings');
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: join(SHOT_DIR, 'v3-presentation-mode.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#presentation-overlay')).toBeHidden();
+
+    expect(errors).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 # Kolam Writer
 
-Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **kolam-inspired** geometric drawings using diagonal mirror curves. Pure client-side TypeScript, HTML5 Canvas for smooth stroke-by-stroke animation, shared vector geometry for static/animated **SVG**, **PNG**, and **WebM** export, offline PWA support, and **zero runtime npm dependencies**.
+Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **kolam-inspired** geometric drawings using diagonal mirror curves. Pure client-side TypeScript, HTML5 Canvas with procedural materials & surfaces, shared vector geometry for static/animated **SVG**, **PNG**, **Transparent PNG**, **Print PDF**, and **WebM** export, shareable Presentation Mode, local Collection, offline PWA support, and **zero runtime npm dependencies**.
 
 **Live Demo:** [https://prajwal020.github.io/Kolam-Writer/](https://prajwal020.github.io/Kolam-Writer/)
 
@@ -39,7 +39,10 @@ Turn English, Kannada, Devanagari, Tamil, or Telugu names into deterministic, **
 | **Two Names (`A + B = B + A`)** | Canonical `(script, code-point)` sorting yields identical output regardless of order across all `5 × 5 = 25` script combinations. |
 | **Animation & Controls** | High-DPI **de Casteljau** cubic Bézier stroke animation, Play/Pause, Replay, scrub slider, speed (`0.5×–4×`), hover/click loop highlight & pinning (touch-friendly click toggle), `visibilitychange` background pause, monotonic run tokens, `prefers-reduced-motion` support, and keyboard shortcuts (`Space`, `R`, `Esc`) suppressed inside inputs/buttons/`contenteditable`. |
 | **5 Borders & 5 Themes** | Borders: **None**, **Lotus**, **Peacock**, **Diya**, **Mango** (shared vector primitives). Themes: **Rice Flour on Red Floor** (default), **Turmeric & Kumkum**, **Indigo & Ivory**, **Forest & Sandalwood**, **Chalk on Slate** — **0 axe WCAG 2.2 AA violations** across all 5 themes in Chrome and Edge. |
-| **Card Framing & Exports** | `1:1` (`1600×1600` PNG), `4:5` (`1440×1800` PNG), `16:9` (`1920×1080` PNG) + optional occasion line (truncated safely at 48 grapheme clusters). Exports **SVG**, **Animated SVG** (CSS `@keyframes` + reduced-motion override), **PNG**, and **WebM** (feature-detected; guarded against empty encoder stubs). |
+| **Card Framing & Exports** | `1:1` (`1600×1600`), `4:5` (`1440×1800`), `9:16` (`1080×1920`), `16:9` (`1920×1080`), **`A4 Print`** (`2480×3508`), and bounded **`Custom`** (`320–4000 px`), with optional occasion, sender, wrapped multilingual message, caption placement (`bottom`/`top`/`none`), and typography (`editorial`/`serif`/`sans`). Export scopes (`Full card`, `Artwork + caption`, `Artwork only`, `Transparent`) + resolution presets (`Standard`, `HD`, `Print 300 DPI` capped at `4096 px` / `16M px`). Exports **SVG** (clean vector paths), **Animated SVG**, **PNG**, **Transparent RGBA PNG**, **Print PDF 1.4** (zero-dep JPEG-in-PDF with A4 MediaBox), and **WebM** (feature-detected, empty-stub guarded). |
+| **V3.0 Materials & Surfaces** | **7 deterministic materials** (`Vector`, `Rice Flour`, `Chalk`, `Turmeric & Kumkum`, `Rangoli Sand`, `Gold Foil`, `Ink & Nib`) and **10 cached procedural surfaces** (`Theme`, `Red Oxide`, `Terracotta`, `Stone`, `Granite`, `Slate`, `Paper`, `Sandstone`, `Wood`, `Textile`) decoupled strictly from mathematical geometry, with adjustable texture density (`25%–200%`), 4 quality presets (`Low`/`Balanced`/`High`/`Export`), subtle studio lighting, and 5 drawing-tip animation styles. SVG exports clean vector paths; PNG/PDF preserve raster textures. |
+| **Presentation Mode & Sound** | Distraction-free full-screen view via `Present` or shareable `#...&present=1` URLs, with recipient/combined names, occasion, message, sender, Replay, Copy Presentation Link, Fullscreen toggle (feature-detected), and optional Web Audio procedural foley (`Powder`, `Chalk`, `Paper`, `Ambience`) — **muted by default**, never autoplays, zero external audio files. |
+| **Local Collection** | Private browser `localStorage` gallery (`kw-collection-v1`) storing compact versioned creation specs (no account or cloud upload): live thumbnails, search, favourites filter, rename, duplicate, delete, reopen, present, and schema-validated JSON export/import with quota/corruption/blocked-storage handling. Clearing browser site data removes saved items. |
 | **Offline PWA** | Build-time SHA-256 `CACHE_NAME` precaches all hashed JS/CSS, HTML, manifest, SVG favicon, and `192`/`512`/`maskable`/`apple-touch` PNG icons. `kolam-writer-*` cache isolation never deletes sibling apps' caches. Matches `crossorigin` assets with `ignoreVary: true` and refuses to cache HTTP error responses. |
 
 ---
@@ -113,7 +116,7 @@ Every typical and worst-case generation/export/hit-test completes under a 16 ms 
 npm install                  # install dev dependencies (TypeScript, Vite, Vitest, Playwright, axe)
 npm run dev                  # start Vite dev server (usually http://localhost:5173/)
 npx tsc --noEmit             # strict TypeScript type-check
-npm test                     # run all 62 Vitest unit, maths & SW isolation tests
+npm test                     # run all 69 Vitest unit, maths, V3.0 & SW isolation tests
 npm run build                # type-check + production build into dist/ with SW precache injection
 node scripts/verify-dist.mjs # smoke-check dist/ HTML, bundles, manifest, icons & SW precache list
 npm run test:e2e             # run Playwright + axe E2E suite against preview of dist/
@@ -131,7 +134,7 @@ Git pushes cannot modify repository web settings. Configure these once on GitHub
 1. **Settings → Pages → Build and deployment → Source:** select **GitHub Actions** (so `.github/workflows/deploy.yml` gates deployment on `verify`).
 2. **About (gear icon on repo home):** set **Website** to `https://prajwal020.github.io/Kolam-Writer/` and add topics: `kolam`, `mirror-curves`, `generative-art`, `kannada`, `typescript`, `canvas`, `svg`, `pwa`, `vitest`, `playwright`.
 3. **Settings → General → Social preview:** upload a `16:9` PNG exported from the app (`1920×1080` or cropped `1280×640`).
-4. **Releases → Draft a new release:** tag `v2.0.1` and paste the release notes from [CHANGELOG.md](./CHANGELOG.md).
+4. **Releases → Draft a new release:** tag `v3.0.0` and paste the release notes from [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
