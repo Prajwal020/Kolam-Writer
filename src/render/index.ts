@@ -18,4 +18,6 @@ export {
   downloadPng,
   downloadWebm,
   supportsWebmExport,
+  getSupportedWebmMimeType,
+  isWebmExportInProgress,
 } from './export';

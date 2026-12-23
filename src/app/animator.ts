@@ -10,20 +10,41 @@ export interface Animator {
   readonly startMergeVisualizer: () => void;
   readonly stopMergeVisualizer: () => void;
   readonly scrubTo: (fraction: number) => void;
+  readonly destroy: () => void;
 }
 
 export function createAnimator(state: AppState, renderFrame: () => void): Animator {
   let rafId: number | null = null;
   let lastFrameTime = 0;
+  // Monotonic generation token guarantees stale rAF callbacks can never mutate a new pattern.
+  let runToken = 0;
 
-  function stop(): void {
+  function cancelFrameOnly(): void {
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
   }
 
-  function tick(now: number): void {
+  function stop(): void {
+    runToken++;
+    cancelFrameOnly();
+  }
+
+  function shouldRunInBackground(): boolean {
+    return typeof document !== 'undefined' && document.hidden;
+  }
+
+  function scheduleNext(token: number): void {
+    if (token !== runToken || shouldRunInBackground()) return;
+    rafId = requestAnimationFrame((now) => tick(now, token));
+  }
+
+  function tick(now: number, token: number): void {
+    if (token !== runToken) return;
+    rafId = null;
+    if (shouldRunInBackground()) return;
+
     const dt = lastFrameTime === 0 ? 16 : Math.min(64, now - lastFrameTime);
     lastFrameTime = now;
 
@@ -33,7 +54,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
       if (nextStep < state.mergeTimeline.length) {
         state.mergeStepIdx = nextStep;
         renderFrame();
-        rafId = requestAnimationFrame(tick);
+        scheduleNext(token);
         return;
       }
       // Transition cleanly from the final merged 1-loop state into the stroke draw animation.
@@ -44,7 +65,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
       state.isPlaying = !prefersReducedMotion();
       renderFrame();
       if (state.isPlaying) {
-        rafId = requestAnimationFrame(tick);
+        scheduleNext(token);
       } else {
         stop();
       }
@@ -61,18 +82,39 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
         renderFrame();
         return;
       }
-      rafId = requestAnimationFrame(tick);
+      scheduleNext(token);
       return;
     }
 
     if (!state.currentPattern && !prefersReducedMotion()) {
       state.emptyPulse = (state.emptyPulse + dt / 4200) % 1;
       renderFrame();
-      rafId = requestAnimationFrame(tick);
+      scheduleNext(token);
       return;
     }
 
     stop();
+  }
+
+  function handleVisibilityChange(): void {
+    if (typeof document === 'undefined') return;
+    if (document.hidden) {
+      // Cancel pending frame without altering logical playback state so return is seamless.
+      cancelFrameOnly();
+      return;
+    }
+    const wantsRun =
+      (state.currentPattern !== null && (state.isPlaying || state.mergeMode)) ||
+      (state.currentPattern === null && !prefersReducedMotion());
+    if (wantsRun && rafId === null) {
+      lastFrameTime = 0;
+      const token = ++runToken;
+      scheduleNext(token);
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
   function start(fromStart: boolean): void {
@@ -81,7 +123,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     if (!state.currentPattern) {
       if (!prefersReducedMotion()) {
         lastFrameTime = 0;
-        rafId = requestAnimationFrame(tick);
+        scheduleNext(runToken);
       }
       return;
     }
@@ -89,7 +131,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     state.isPlaying = true;
     lastFrameTime = 0;
     renderFrame();
-    rafId = requestAnimationFrame(tick);
+    scheduleNext(runToken);
   }
 
   function replay(): void {
@@ -100,7 +142,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     state.isPlaying = true;
     lastFrameTime = 0;
     renderFrame();
-    rafId = requestAnimationFrame(tick);
+    scheduleNext(runToken);
   }
 
   function togglePlayPause(): void {
@@ -132,7 +174,7 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     stop();
     lastFrameTime = 0;
     renderFrame();
-    rafId = requestAnimationFrame(tick);
+    scheduleNext(runToken);
   }
 
   function stopMergeVisualizer(): void {
@@ -151,6 +193,13 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     renderFrame();
   }
 
+  function destroy(): void {
+    stop();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+  }
+
   return {
     stop,
     start,
@@ -159,5 +208,6 @@ export function createAnimator(state: AppState, renderFrame: () => void): Animat
     startMergeVisualizer,
     stopMergeVisualizer,
     scrubTo,
+    destroy,
   };
 }

@@ -3,6 +3,14 @@ import { drawKolamToCanvas, type RenderSettings } from './canvas';
 import { ASPECT_PRESETS } from './layout';
 import { renderAnimatedPatternSvg, renderPatternSvg } from './svg';
 
+const WEBM_CODEC_CANDIDATES = [
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm',
+] as const;
+
+let activeWebmExport = false;
+
 export function makeExportFilename(
   pattern: KolamPattern,
   ext: 'png' | 'svg' | 'webm',
@@ -27,7 +35,7 @@ function triggerDownload(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1200);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 export function downloadSvg(pattern: KolamPattern, settings: RenderSettings): void {
@@ -83,16 +91,39 @@ export async function downloadPng(
   return { width: dims.pngWidth, height: dims.pngHeight };
 }
 
-export function supportsWebmExport(): boolean {
+export function getSupportedWebmMimeType(): string | null {
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
+    return null;
+  }
+  if (typeof MediaRecorder.isTypeSupported !== 'function') {
+    return 'video/webm';
+  }
+  for (const candidate of WEBM_CODEC_CANDIDATES) {
+    if (MediaRecorder.isTypeSupported(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+export function supportsWebmExport(): boolean {
+  if (getSupportedWebmMimeType() === null) {
+    return false;
+  }
+  if (typeof document === 'undefined') {
     return false;
   }
   const testCanvas = document.createElement('canvas');
   return typeof testCanvas.captureStream === 'function';
 }
 
+export function isWebmExportInProgress(): boolean {
+  return activeWebmExport;
+}
+
 /**
  * Record the exact de Casteljau stroke-drawing animation into a standalone .webm video.
+ * Guards against overlapping exports and guarantees stream tracks are always released.
  */
 export async function downloadWebm(
   pattern: KolamPattern,
@@ -100,69 +131,97 @@ export async function downloadWebm(
   speed = 1,
   onProgress?: (fraction: number) => void,
 ): Promise<void> {
-  if (!supportsWebmExport()) {
+  if (activeWebmExport) {
+    throw new Error('A video export is already in progress.');
+  }
+  const mimeType = getSupportedWebmMimeType();
+  if (!mimeType || !supportsWebmExport()) {
     throw new Error('WebM video recording is not supported in this browser.');
   }
 
-  const dims = ASPECT_PRESETS[settings.aspect ?? '1:1'];
-  // Crisp 1080px-class video dimensions keeping recorder fast on phones and laptops.
-  const scaleFactor = dims.logicalWidth >= dims.logicalHeight ? 1080 / dims.logicalWidth : 900 / dims.logicalWidth;
-  const width = Math.round((dims.logicalWidth * scaleFactor) / 2) * 2;
-  const height = Math.round((dims.logicalHeight * scaleFactor) / 2) * 2;
+  activeWebmExport = true;
+  let stream: MediaStream | null = null;
+  let recorder: MediaRecorder | null = null;
+  let frameHandle: number | null = null;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Could not create 2D canvas context.');
+  try {
+    const dims = ASPECT_PRESETS[settings.aspect ?? '1:1'];
+    const scaleFactor =
+      dims.logicalWidth >= dims.logicalHeight ? 1080 / dims.logicalWidth : 900 / dims.logicalWidth;
+    const width = Math.round((dims.logicalWidth * scaleFactor) / 2) * 2;
+    const height = Math.round((dims.logicalHeight * scaleFactor) / 2) * 2;
 
-  if (settings.showCaption && typeof document !== 'undefined' && 'fonts' in document) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Ignore font wait failure
-    }
-  }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not create 2D canvas context.');
 
-  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-    ? 'video/webm;codecs=vp9'
-    : 'video/webm';
-  const stream = canvas.captureStream(30);
-  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3_500_000 });
-  const chunks: Blob[] = [];
-  recorder.ondataavailable = (ev) => {
-    if (ev.data.size > 0) chunks.push(ev.data);
-  };
-
-  const donePromise = new Promise<Blob>((resolve) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
-  });
-
-  const drawMs = Math.max(1600, Math.min(6000, (1400 + pattern.geometry.totalLength * 26) / Math.max(0.25, speed)));
-  const holdMs = 900;
-  const totalMs = drawMs + holdMs;
-
-  drawKolamToCanvas(ctx, pattern, settings, 0, width, height);
-  recorder.start();
-
-  const start = performance.now();
-  await new Promise<void>((resolve) => {
-    const step = (now: number) => {
-      const elapsed = now - start;
-      const p = Math.min(1, elapsed / drawMs);
-      drawKolamToCanvas(ctx, pattern, settings, p, width, height);
-      onProgress?.(Math.min(1, elapsed / totalMs));
-      if (elapsed >= totalMs) {
-        resolve();
-      } else {
-        requestAnimationFrame(step);
+    if (settings.showCaption && typeof document !== 'undefined' && 'fonts' in document) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // Proceed cleanly with available fonts.
       }
-    };
-    requestAnimationFrame(step);
-  });
+    }
 
-  recorder.stop();
-  const blob = await donePromise;
-  stream.getTracks().forEach((track) => track.stop());
-  triggerDownload(blob, makeExportFilename(pattern, 'webm', 'animated'));
+    stream = canvas.captureStream(30);
+    recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const donePromise = new Promise<Blob>((resolve, reject) => {
+      recorder!.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+      recorder!.onerror = () => reject(new Error('MediaRecorder encountered an error during export.'));
+    });
+
+    const drawMs = Math.max(
+      1600,
+      Math.min(6000, (1400 + pattern.geometry.totalLength * 26) / Math.max(0.25, speed)),
+    );
+    const holdMs = 900;
+    const totalMs = drawMs + holdMs;
+
+    drawKolamToCanvas(ctx, pattern, settings, 0, width, height);
+    recorder.start();
+
+    const start = performance.now();
+    await new Promise<void>((resolve) => {
+      const step = (now: number) => {
+        const elapsed = now - start;
+        const p = Math.min(1, elapsed / drawMs);
+        drawKolamToCanvas(ctx, pattern, settings, p, width, height);
+        onProgress?.(Math.min(1, elapsed / totalMs));
+        if (elapsed >= totalMs) {
+          resolve();
+        } else {
+          frameHandle = requestAnimationFrame(step);
+        }
+      };
+      frameHandle = requestAnimationFrame(step);
+    });
+
+    if (recorder.state !== 'inactive') {
+      recorder.stop();
+    }
+    const blob = await donePromise;
+    triggerDownload(blob, makeExportFilename(pattern, 'webm', 'animated'));
+  } finally {
+    if (frameHandle !== null) {
+      cancelAnimationFrame(frameHandle);
+    }
+    if (recorder && recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        // Ignore stop errors during cleanup.
+      }
+    }
+    if (stream) {
+      stream.getTracks().forEach((track) => track.stop());
+    }
+    activeWebmExport = false;
+  }
 }
