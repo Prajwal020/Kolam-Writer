@@ -4,7 +4,40 @@ export type Script = 'english' | 'kannada' | 'devanagari' | 'tamil' | 'telugu';
 
 export type SymmetryMode = 'd2' | 'c4' | 'd4' | 'none';
 
-export type AspectPreset = '1:1' | '4:5' | '16:9';
+export type AspectPreset = '1:1' | '4:5' | '9:16' | '16:9' | 'a4' | 'custom';
+
+export type MaterialId =
+  | 'vector'
+  | 'rice-flour'
+  | 'chalk'
+  | 'turmeric-kumkum'
+  | 'sand-rangoli'
+  | 'gold-foil'
+  | 'ink-paper';
+
+export type SurfaceId =
+  | 'theme'
+  | 'red-oxide'
+  | 'terracotta'
+  | 'temple-stone'
+  | 'dark-granite'
+  | 'chalkboard-slate'
+  | 'handmade-paper'
+  | 'sandstone'
+  | 'warm-wood'
+  | 'indigo-textile';
+
+export type QualityPreset = 'low' | 'balanced' | 'high' | 'export';
+
+export type AnimationStyle = 'geometric' | 'powder' | 'chalk' | 'ink' | 'golden-reveal';
+
+export type CaptionPosition = 'bottom' | 'top' | 'none';
+
+export type TypographyId = 'editorial' | 'serif' | 'sans';
+
+export type ExportScope = 'full' | 'captioned' | 'artwork' | 'transparent';
+
+export type SoundPreset = 'off' | 'powder' | 'chalk' | 'paper' | 'ambience';
 
 export type UiLang = 'en' | 'kn';
 

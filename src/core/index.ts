@@ -36,13 +36,19 @@ export {
 export type { PairEncodingResult } from './combine';
 export {
   DEFAULT_SHARE_STATE,
+  V3_DEFAULTS,
+  resolveV3Settings,
   MAX_OCCASION_GRAPHEMES,
+  MAX_SENDER_GRAPHEMES,
+  MAX_MESSAGE_GRAPHEMES,
   MAX_HASH_NAME_GRAPHEMES,
+  MIN_CUSTOM_DIM,
+  MAX_CUSTOM_DIM,
   truncateGraphemes,
   encodeShareHash,
   decodeShareHash,
 } from './share';
-export type { ShareState } from './share';
+export type { ShareState, ResolvedShareSettings } from './share';
 export {
   createEmptyGrid,
   cloneGrid,
@@ -71,6 +77,14 @@ export type {
   Script,
   SymmetryMode,
   AspectPreset,
+  MaterialId,
+  SurfaceId,
+  QualityPreset,
+  AnimationStyle,
+  CaptionPosition,
+  TypographyId,
+  ExportScope,
+  SoundPreset,
   UiLang,
   MirrorOrientation,
   MirrorPosition,
